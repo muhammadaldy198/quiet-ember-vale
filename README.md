@@ -4,15 +4,18 @@
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
-**Aurora Stag** — a complete open-world game in the browser. Ride a
-giant stag with aurora antlers and light 12 aurora gates before dawn.
-A turtle carries a shrine village over 12 shell shrines, twelve
-festival kites draw routes in the sky, the Emberfleet regatta rounds
-12 buoys, a comet sheds 12 star-shards, a sky whale migrates over 12
-bells, one ember train loops 12 stops, the Seasonwheel turns 4
-seasons, 8 thermals lift mail, the tide strands 12 villagers, a
-storm crosses 6 shutters and 16 sheep, seven beacons wait, and
-deliveries run.
+**Floodgate** — a complete open-world game in the browser. Open
+3 sluices to drain Glassmere Lake, watch the causeway emerge from
+the dry lakebed past grounded boats, then cross it to Gullhaven —
+or close the gates and raise the water again. Around that arena
+change: ride a giant stag with aurora antlers and light 12 aurora
+gates, a turtle carries a shrine village over 12 shell shrines,
+twelve festival kites draw routes in the sky, the Emberfleet
+regatta rounds 12 buoys, a comet sheds 12 star-shards, a sky whale
+migrates over 12 bells, one ember train loops 12 stops, the
+Seasonwheel turns 4 seasons, 8 thermals lift mail, the tide
+strands 12 villagers, a storm crosses 6 shutters and 16 sheep,
+seven beacons wait, and deliveries run.
 You are Wren the lamplighter, crossing one connected valley.
 Nine named landmarks (Ternwick Village, Gullhaven Harbor, Barrow Keep, the
 Listening Tree, Salt Arch, Mothlight Windmill, Cinder Falls, the Old Ferry
