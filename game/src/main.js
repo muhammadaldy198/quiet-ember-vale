@@ -8194,7 +8194,7 @@ function updateQuestCard() {
       ? 'Cross the causeway to Gullhaven'
       : `Open the ${objective.sluice.name}`;
     $('quest-detail').textContent = state.lakeDrained
-      ? `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · lake drained · causeway dry · boats grounded`
+      ? `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · lake drained · causeway dry · boats grounded · or raise the lake and sail`
       : `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · lake high · causeway drowned · drain Glassmere`;
     $('quest-progress').textContent =
       `🌊 ${state.openSluices.size}/3 sluices · 2 lake states · Tab: beacon task`;
