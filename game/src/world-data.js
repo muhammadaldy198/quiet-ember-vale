@@ -203,6 +203,25 @@ export const TRAIN_STOPS = [
   { id: 'st-dune', name: 'East Dune halt', x: 196, z: -168 },
 ];
 
+// Whalefall class: a sky whale migrates in a slow circle over the
+// valley and its shadow is the timetable. Twelve sky bells hang over
+// the landmarks; ride the whale and ring each bell as she passes, or
+// chase her shadow on foot and miss the season.
+export const SKY_BELLS = [
+  { id: 'b-village', name: 'Ternwick sky bell', x: -30, z: 95 },
+  { id: 'b-harbor', name: 'Gullhaven sky bell', x: 285, z: 130 },
+  { id: 'b-keep', name: 'Barrow Keep sky bell', x: -275, z: -250 },
+  { id: 'b-tree', name: 'Listening Tree sky bell', x: -150, z: -40 },
+  { id: 'b-arch', name: 'Salt Arch sky bell', x: 330, z: -95 },
+  { id: 'b-mill', name: 'Mothlight sky bell', x: 105, z: -275 },
+  { id: 'b-falls', name: 'Cinder Falls sky bell', x: -345, z: 235 },
+  { id: 'b-ferry', name: 'Old Ferry sky bell', x: 120, z: 285 },
+  { id: 'b-lake', name: 'Glassmere sky bell', x: 225, z: 205 },
+  { id: 'b-causeway', name: 'Causeway sky bell', x: 128, z: 168 },
+  { id: 'b-marsh', name: 'South Marsh sky bell', x: 42, z: 288 },
+  { id: 'b-dune', name: 'East Dune sky bell', x: 196, z: -168 },
+];
+
 export function sheepPositions() {
   const rand = seededRandom(20261225);
   const out = [];

@@ -4,7 +4,7 @@
 import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
   STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
-  SEASONS, SEASON_SHRINES, SEASON_WHEEL, TRAIN_STOPS, ROAD_LOOP,
+  SEASONS, SEASON_SHRINES, SEASON_WHEEL, TRAIN_STOPS, ROAD_LOOP, SKY_BELLS,
   shardPositions, LAKE,
 } from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
@@ -538,6 +538,105 @@ for (const stop of TRAIN_STOPS) {
   scene.add(group);
 }
 
+// The sky whale: a forty-metre migrating whale with saddle, lanterns
+// and a calf, circling the valley; twelve gold sky bells hang below.
+const whaleGroup = new THREE.Group();
+whaleGroup.name = 'sky-whale-migration';
+{
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(9, 24, 16),
+    new THREE.MeshStandardMaterial({ color: 0x4a7fa5, roughness: 0.55 }),
+  );
+  body.scale.set(2.6, 0.95, 1.05);
+  body.castShadow = true;
+  whaleGroup.add(body);
+  const belly = new THREE.Mesh(
+    new THREE.SphereGeometry(8.4, 24, 12),
+    new THREE.MeshStandardMaterial({ color: 0xdff2ff, roughness: 0.8 }),
+  );
+  belly.scale.set(2.45, 0.72, 0.95);
+  belly.position.y = -2.6;
+  whaleGroup.add(belly);
+  const tail = new THREE.Mesh(
+    new THREE.ConeGeometry(7.5, 13, 4),
+    new THREE.MeshStandardMaterial({ color: 0x3d6f94, roughness: 0.6 }),
+  );
+  tail.scale.z = 0.28;
+  tail.rotation.z = Math.PI / 2.4;
+  tail.position.set(-27, 2.5, 0);
+  tail.name = 'whale-tail';
+  whaleGroup.add(tail);
+  for (const side of [-1, 1]) {
+    const fin = new THREE.Mesh(
+      new THREE.ConeGeometry(3.4, 13, 4),
+      new THREE.MeshStandardMaterial({ color: 0x3d6f94, roughness: 0.6 }),
+    );
+    fin.scale.z = 0.3;
+    fin.rotation.x = side * 1.15;
+    fin.position.set(6, -3.5, side * 10);
+    whaleGroup.add(fin);
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.85, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0x14202c }),
+    );
+    eye.position.set(19.5, 1.6, side * 6.4);
+    whaleGroup.add(eye);
+  }
+  const saddle = new THREE.Mesh(
+    new THREE.BoxGeometry(7, 1.6, 6),
+    new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.7 }),
+  );
+  saddle.position.set(2, 8.6, 0);
+  whaleGroup.add(saddle);
+  for (let i = 0; i < 5; i++) {
+    const lantern = new THREE.Mesh(
+      new THREE.SphereGeometry(0.9, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+    );
+    lantern.position.set(14 - i * 7, -7.6, (i % 2 ? 3.4 : -3.4));
+    whaleGroup.add(lantern);
+  }
+  const calf = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 18, 12),
+    new THREE.MeshStandardMaterial({ color: 0x6fa8c9, roughness: 0.6 }),
+  );
+  calf.scale.set(2.5, 0.9, 1);
+  calf.position.set(-16, -9, 15);
+  calf.name = 'whale-calf';
+  whaleGroup.add(calf);
+}
+scene.add(whaleGroup);
+
+const bellLamps = new Map();
+for (const bell of SKY_BELLS) {
+  const group = new THREE.Group();
+  group.name = 'sky-bell-' + bell.id;
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(5.2, 0.55, 10, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffc94d }),
+  );
+  group.add(ring);
+  const clapper = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xe0513d }),
+  );
+  clapper.position.y = -1.2;
+  group.add(clapper);
+  bellLamps.set(bell.id, clapper);
+  group.position.set(bell.x, heightAt(bell.x, bell.z) + 34, bell.z);
+  scene.add(group);
+}
+
+function whalePosition(t) {
+  const a = t * Math.PI * 2;
+  return {
+    x: Math.cos(a) * 255,
+    z: Math.sin(a) * 235,
+    y: 50 + Math.sin(a * 3) * 6,
+    yaw: -a,
+  };
+}
+
 function trainPosition(t) {
   const pts = ROAD_LOOP;
   const total = pts.length;
@@ -599,7 +698,7 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'train',
+  objectiveMode: 'whale',
   beaconCursor: 0,
   rescued: new Set(),
   carrying: null,
@@ -612,6 +711,9 @@ const state = {
   servedStops: new Set(),
   ridingTrain: false,
   trainT: 0.12,
+  rungBells: new Set(),
+  ridingWhale: false,
+  whaleT: 0.3,
   balloon: { x: -46, z: 78, y: 0, vy: 0, yaw: 1.2 },
   flying: false,
   stamina: 1,
@@ -659,6 +761,15 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.objectiveMode === 'whale' && !state.carrying) {
+    const silent = SKY_BELLS.filter((b) => !state.rungBells.has(b.id));
+    if (silent.length) {
+      const bell = silent.reduce((best, b) =>
+        Math.hypot(state.player.x - b.x, state.player.z - b.z)
+          < Math.hypot(state.player.x - best.x, state.player.z - best.z) ? b : best);
+      return { x: bell.x, z: bell.z, name: bell.name, kind: 'bell', bell };
+    }
+  }
   if (state.objectiveMode === 'train' && !state.carrying) {
     const waiting = TRAIN_STOPS.filter((s) => !state.servedStops.has(s.id));
     if (waiting.length) {
@@ -771,7 +882,9 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.objectiveMode === 'train') {
+  if (state.objectiveMode === 'whale') {
+    state.objectiveMode = 'train';
+  } else if (state.objectiveMode === 'train') {
     state.objectiveMode = 'season';
   } else if (state.objectiveMode === 'season') {
     state.objectiveMode = 'skypost';
@@ -803,6 +916,18 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  const whale = whalePosition(state.whaleT);
+  if (state.ridingWhale) {
+    for (const bell of SKY_BELLS) {
+      if (!state.rungBells.has(bell.id) && dist(bell.x, bell.z) < 42) {
+        return { kind: 'bell', bell, label: `E — ring the ${bell.name} from the whale` };
+      }
+    }
+    return { kind: 'exit-whale', label: 'E — slide off the sky whale' };
+  }
+  if (dist(whale.x, whale.z) < 34) {
+    return { kind: 'enter-whale', label: 'E — ride the sky whale as she passes' };
+  }
   const train = trainPosition(state.trainT);
   if (state.ridingTrain) {
     for (const stop of TRAIN_STOPS) {
@@ -999,8 +1124,25 @@ function interact() {
       ? '🚂 All twelve stops served — the Valleyline runs warm'
       : `🚂 Coal delivered at ${action.stop.name} — ${state.servedStops.size}/12 stops · +2 ◆`, 5);
     saveProgress();
+  } else if (action.kind === 'enter-whale') {
+    state.ridingWhale = true;
+    toast('🐋 Riding the sky whale — ring twelve bells as she passes', 4);
+  } else if (action.kind === 'exit-whale') {
+    state.ridingWhale = false;
+    state.player.y = heightAt(state.player.x, state.player.z);
+    toast('Off the whale — her shadow keeps the timetable', 3);
+  } else if (action.kind === 'bell') {
+    state.rungBells.add(action.bell.id);
+    const clapper = bellLamps.get(action.bell.id);
+    if (clapper) clapper.material.color.setHex(0x51e07a);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.rungBells.size >= SKY_BELLS.length
+      ? '🔔 All twelve sky bells ring — the migration sings back'
+      : `🔔 ${action.bell.name} rings — ${state.rungBells.size}/12 bells · +2 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of the Valleyline', action.person.userData.line);
+    showDialogue('Villager of Whalefall', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -1012,6 +1154,13 @@ function updateQuestCard() {
     $('quest-title').textContent = 'Tidebound valley safe ✦';
     $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
     $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'bell') {
+    const whale = whalePosition(state.whaleT);
+    $('quest-title').textContent = `Ring the ${objective.bell.name}`;
+    $('quest-detail').textContent =
+      `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · whale shadow ${Math.round(Math.hypot(p.x - whale.x, p.z - whale.z))} m away · ride her or miss the season`;
+    $('quest-progress').textContent =
+      `🐋 ${state.rungBells.size}/12 sky bells · 1 sky whale · Tab: train task`;
   } else if (objective && objective.kind === 'stop') {
     const train = trainPosition(state.trainT);
     $('quest-title').textContent = `Deliver coal at ${objective.stop.name}`;
@@ -1069,9 +1218,9 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `🚂 ${state.servedStops.size}/12 stops · 🍂 ${state.wokenShrines.size}/12 shrines`;
+    `🐋 ${state.rungBells.size}/12 bells · 🚂 ${state.servedStops.size}/12 stops`;
   $('stat-shards').textContent =
-    `✉ ${state.deliveredMail.size}/10 mail · ⛵ ${state.rescued.size}/12 rescues · ◆ ${state.shards}`;
+    `🍂 ${state.wokenShrines.size}/12 shrines · ✉ ${state.deliveredMail.size}/10 mail · ◆ ${state.shards}`;
 }
 
 function nearestPlaceName() {
@@ -1284,6 +1433,19 @@ function updateWorldLife(dt) {
       column.rotation.y += dt * 0.7;
     }
   });
+  state.whaleT = (state.whaleT + dt / 300) % 1;
+  const whaleNow = whalePosition(state.whaleT);
+  whaleGroup.position.set(whaleNow.x, whaleNow.y, whaleNow.z);
+  whaleGroup.rotation.y = whaleNow.yaw + Math.PI / 2;
+  const whaleTail = whaleGroup.getObjectByName('whale-tail');
+  if (whaleTail) whaleTail.rotation.x = Math.sin(t * 1.7) * 0.35;
+  const whaleCalf = whaleGroup.getObjectByName('whale-calf');
+  if (whaleCalf) whaleCalf.position.y = -9 + Math.sin(t * 1.3) * 1.6;
+  if (state.ridingWhale) {
+    state.player.x = whaleNow.x;
+    state.player.z = whaleNow.z;
+    state.player.y = whaleNow.y + 9.5;
+  }
   state.trainT = (state.trainT + dt / 240) % 1;
   const trainNow = trainPosition(state.trainT);
   trainGroup.position.set(trainNow.x, heightAt(trainNow.x, trainNow.z) + 0.4, trainNow.z);
@@ -1451,16 +1613,22 @@ function applyScreenshotPose() {
     if (lamp) lamp.material.color.setHex(0x51e07a);
   }
   state.trainT = 0.025;
+  state.rungBells = new Set(['b-village', 'b-tree', 'b-keep', 'b-mill']);
+  for (const id of state.rungBells) {
+    const clapper = bellLamps.get(id);
+    if (clapper) clapper.material.color.setHex(0x51e07a);
+  }
+  state.whaleT = 0.005;
   state.shards = 6;
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    // Valleyline frame: ember train crossing the village road in front of
-    // Wren and buggy, station sign, lake and harbor beyond.
-    Object.assign(state.player, { x: 6, z: 142, yaw: 3.05 });
-    Object.assign(state.vehicle, { x: 22, z: 150, yaw: 1.4 });
+    // Whalefall frame: sky whale and calf over the village road, Wren and
+    // buggy below, sky bell ring, lake and harbor beyond.
+    Object.assign(state.player, { x: 158, z: 26, yaw: 1.3 });
+    Object.assign(state.vehicle, { x: 144, z: 42, yaw: 1.35 });
     state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
-    state.camYaw = 3.05; state.camPitch = 0.25; state.camDist = 36;
+    state.camYaw = 1.3; state.camPitch = 0.1; state.camDist = 44;
     state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: 150, z: 120, yaw: 1.62 });
@@ -1493,7 +1661,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('🚂 One ember train, twelve stops — miss it and the road is long', 5);
+  toast('🐋 Ride the sky whale — ring twelve bells or miss the season', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };

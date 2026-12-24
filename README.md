@@ -4,12 +4,12 @@
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
-**Valleyline** — a complete open-world game in the browser. One ember
-train loops the valley: deliver coal at 12 stops before the timetable
-leaves you behind. Turn the Seasonwheel through 4 seasons to wake 12
-shrines, ride 8 thermals dropping mail on 10 rooftops, rescue 12
-stranded villagers from the tide, close 6 storm shutters, pen 16
-sheep, relight seven beacons, and run deliveries.
+**Whalefall** — a complete open-world game in the browser. A sky whale
+migrates over the valley: ride her and ring 12 sky bells, or chase her
+shadow and miss the season. One ember train loops 12 stops, the
+Seasonwheel turns 4 seasons over 12 shrines, 8 thermals lift mail to
+10 rooftops, the tide strands 12 villagers, a storm crosses 6
+shutters and 16 sheep, seven beacons wait, and deliveries run.
 You are Wren the lamplighter, crossing one connected valley.
 Nine named landmarks (Ternwick Village, Gullhaven Harbor, Barrow Keep, the
 Listening Tree, Salt Arch, Mothlight Windmill, Cinder Falls, the Old Ferry
