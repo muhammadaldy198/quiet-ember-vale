@@ -5,6 +5,7 @@ import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
   STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
   SEASONS, SEASON_SHRINES, SEASON_WHEEL, TRAIN_STOPS, ROAD_LOOP, SKY_BELLS,
+  COMET_CRATERS,
   shardPositions, LAKE,
 } from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
@@ -637,6 +638,88 @@ function whalePosition(t) {
   };
 }
 
+// The comet: bright head, long translucent tail, and twelve smoking
+// craters with glowing star-shards cooling on timers.
+const cometGroup = new THREE.Group();
+cometGroup.name = 'valley-comet';
+{
+  const head = new THREE.Mesh(
+    new THREE.OctahedronGeometry(6.5),
+    new THREE.MeshBasicMaterial({ color: 0xfff3a6 }),
+  );
+  cometGroup.add(head);
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(3.4, 18, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  );
+  cometGroup.add(core);
+  for (let i = 0; i < 7; i++) {
+    const tail = new THREE.Mesh(
+      new THREE.ConeGeometry(4.6 - i * 0.5, 26, 10),
+      new THREE.MeshBasicMaterial({
+        color: i % 2 ? 0x7fd4ff : 0xffc94d, transparent: true,
+        opacity: 0.5 - i * 0.055, depthWrite: false,
+      }),
+    );
+    tail.rotation.z = Math.PI / 2.35;
+    tail.position.set(-16 - i * 13, 7 + i * 5.2, (i % 2 ? 2.5 : -2.5));
+    tail.name = 'comet-tail';
+    cometGroup.add(tail);
+  }
+}
+scene.add(cometGroup);
+
+const craterShards = new Map();
+for (const crater of COMET_CRATERS) {
+  const group = new THREE.Group();
+  group.name = 'comet-crater-' + crater.id;
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(7.5, 1.7, 10, 36),
+    new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 1 }),
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.7;
+  group.add(rim);
+  const glow = new THREE.Mesh(
+    new THREE.CircleGeometry(6.6, 28),
+    new THREE.MeshBasicMaterial({ color: 0xff7a3d, transparent: true, opacity: 0.85 }),
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.55;
+  group.add(glow);
+  const shard = new THREE.Mesh(
+    new THREE.OctahedronGeometry(2.3),
+    new THREE.MeshBasicMaterial({ color: 0xfff3a6 }),
+  );
+  shard.position.y = 3.4;
+  shard.name = 'star-shard';
+  group.add(shard);
+  craterShards.set(crater.id, shard);
+  for (let i = 0; i < 3; i++) {
+    const smoke = new THREE.Mesh(
+      new THREE.SphereGeometry(1.6 + i * 0.7, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.45 }),
+    );
+    smoke.position.set(i * 1.4 - 1.4, 6 + i * 3.2, 0);
+    group.add(smoke);
+  }
+  group.position.set(crater.x, heightAt(crater.x, crater.z), crater.z);
+  scene.add(group);
+}
+
+function cometPosition(t) {
+  const u = ((t % 1) + 1) % 1;
+  return {
+    x: -460 + u * 920,
+    z: -260 + u * 420,
+    y: 118 - Math.sin(u * Math.PI) * 42,
+  };
+}
+function craterCoolSeconds(crater) {
+  const index = COMET_CRATERS.indexOf(crater);
+  return 18 + ((index * 23 + Math.floor(state.elapsed)) % 72);
+}
+
 function trainPosition(t) {
   const pts = ROAD_LOOP;
   const total = pts.length;
@@ -698,7 +781,7 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'whale',
+  objectiveMode: 'comet',
   beaconCursor: 0,
   rescued: new Set(),
   carrying: null,
@@ -714,6 +797,8 @@ const state = {
   rungBells: new Set(),
   ridingWhale: false,
   whaleT: 0.3,
+  claimedCraters: new Set(),
+  cometT: 0.42,
   balloon: { x: -46, z: 78, y: 0, vy: 0, yaw: 1.2 },
   flying: false,
   stamina: 1,
@@ -761,6 +846,14 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.objectiveMode === 'comet' && !state.carrying) {
+    const hot = COMET_CRATERS.filter((c) => !state.claimedCraters.has(c.id));
+    if (hot.length) {
+      const crater = hot.reduce((best, c) =>
+        craterCoolSeconds(c) < craterCoolSeconds(best) ? c : best);
+      return { x: crater.x, z: crater.z, name: crater.name, kind: 'crater', crater };
+    }
+  }
   if (state.objectiveMode === 'whale' && !state.carrying) {
     const silent = SKY_BELLS.filter((b) => !state.rungBells.has(b.id));
     if (silent.length) {
@@ -882,7 +975,9 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.objectiveMode === 'whale') {
+  if (state.objectiveMode === 'comet') {
+    state.objectiveMode = 'whale';
+  } else if (state.objectiveMode === 'whale') {
     state.objectiveMode = 'train';
   } else if (state.objectiveMode === 'train') {
     state.objectiveMode = 'season';
@@ -916,6 +1011,14 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  for (const crater of COMET_CRATERS) {
+    if (!state.claimedCraters.has(crater.id) && dist(crater.x, crater.z) < 11) {
+      return {
+        kind: 'crater', crater,
+        label: `E — claim the star-shard at ${crater.name} before it cools`,
+      };
+    }
+  }
   const whale = whalePosition(state.whaleT);
   if (state.ridingWhale) {
     for (const bell of SKY_BELLS) {
@@ -1141,8 +1244,18 @@ function interact() {
       ? '🔔 All twelve sky bells ring — the migration sings back'
       : `🔔 ${action.bell.name} rings — ${state.rungBells.size}/12 bells · +2 ◆`, 5);
     saveProgress();
+  } else if (action.kind === 'crater') {
+    state.claimedCraters.add(action.crater.id);
+    const shard = craterShards.get(action.crater.id);
+    if (shard) shard.material.color.setHex(0x51e07a);
+    state.shards += 3;
+    audio.contractChime();
+    toast(state.claimedCraters.size >= COMET_CRATERS.length
+      ? '☄ All twelve star-shards claimed — the comet leaves rich'
+      : `☄ Star-shard claimed at ${action.crater.name} — ${state.claimedCraters.size}/12 craters · +3 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of Whalefall', action.person.userData.line);
+    showDialogue('Villager of Cometfall', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -1154,6 +1267,12 @@ function updateQuestCard() {
     $('quest-title').textContent = 'Tidebound valley safe ✦';
     $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
     $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'crater') {
+    $('quest-title').textContent = `Claim the shard at ${objective.crater.name}`;
+    $('quest-detail').textContent =
+      `Crater cools in ${craterCoolSeconds(objective.crater)}s · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · follow the comet tail`;
+    $('quest-progress').textContent =
+      `☄ ${state.claimedCraters.size}/12 craters · 1 comet · Tab: whale task`;
   } else if (objective && objective.kind === 'bell') {
     const whale = whalePosition(state.whaleT);
     $('quest-title').textContent = `Ring the ${objective.bell.name}`;
@@ -1218,9 +1337,9 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `🐋 ${state.rungBells.size}/12 bells · 🚂 ${state.servedStops.size}/12 stops`;
+    `☄ ${state.claimedCraters.size}/12 craters · 🐋 ${state.rungBells.size}/12 bells`;
   $('stat-shards').textContent =
-    `🍂 ${state.wokenShrines.size}/12 shrines · ✉ ${state.deliveredMail.size}/10 mail · ◆ ${state.shards}`;
+    `🚂 ${state.servedStops.size}/12 stops · 🍂 ${state.wokenShrines.size}/12 shrines · ◆ ${state.shards}`;
 }
 
 function nearestPlaceName() {
@@ -1433,6 +1552,19 @@ function updateWorldLife(dt) {
       column.rotation.y += dt * 0.7;
     }
   });
+  state.cometT = (state.cometT + dt / 180) % 1;
+  const cometNow = cometPosition(state.cometT);
+  cometGroup.position.set(cometNow.x, cometNow.y, cometNow.z);
+  cometGroup.rotation.y = -0.43;
+  cometGroup.children.forEach((part) => {
+    if (part.name === 'comet-tail') {
+      part.material.opacity = 0.34 + Math.sin(t * 4 + part.position.x) * 0.1;
+    }
+  });
+  for (const shard of craterShards.values()) {
+    shard.rotation.y += dt * 2.2;
+    shard.position.y = 3.4 + Math.sin(t * 2.4 + shard.id) * 0.5;
+  }
   state.whaleT = (state.whaleT + dt / 300) % 1;
   const whaleNow = whalePosition(state.whaleT);
   whaleGroup.position.set(whaleNow.x, whaleNow.y, whaleNow.z);
@@ -1619,16 +1751,22 @@ function applyScreenshotPose() {
     if (clapper) clapper.material.color.setHex(0x51e07a);
   }
   state.whaleT = 0.005;
+  state.claimedCraters = new Set(['cr-tree', 'cr-keep', 'cr-mill', 'cr-falls']);
+  for (const id of state.claimedCraters) {
+    const shard = craterShards.get(id);
+    if (shard) shard.material.color.setHex(0x51e07a);
+  }
+  state.cometT = 0.48;
   state.shards = 6;
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    // Whalefall frame: sky whale and calf over the village road, Wren and
-    // buggy below, sky bell ring, lake and harbor beyond.
-    Object.assign(state.player, { x: 158, z: 26, yaw: 1.3 });
-    Object.assign(state.vehicle, { x: 144, z: 42, yaw: 1.35 });
+    // Cometfall frame: smoking crater and star-shard in front of Wren and
+    // buggy, comet tail overhead, village and lake beyond.
+    Object.assign(state.player, { x: -88, z: 134, yaw: 1.2 });
+    Object.assign(state.vehicle, { x: -74, z: 146, yaw: 1.3 });
     state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
-    state.camYaw = 1.3; state.camPitch = 0.1; state.camDist = 44;
+    state.camYaw = 1.2; state.camPitch = 0.18; state.camDist = 38;
     state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: 150, z: 120, yaw: 1.62 });
@@ -1661,7 +1799,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('🐋 Ride the sky whale — ring twelve bells or miss the season', 5);
+  toast('☄ Chase the comet — claim twelve star-shards before they cool', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };

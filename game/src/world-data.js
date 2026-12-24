@@ -222,6 +222,25 @@ export const SKY_BELLS = [
   { id: 'b-dune', name: 'East Dune sky bell', x: 196, z: -168 },
 ];
 
+// Cometfall class: a comet crosses the valley and sheds twelve
+// star-shards into smoking craters. Each crater cools on a timer:
+// reach it while it glows and the shard is yours, arrive late and the
+// valley keeps it. The comet's tail is the route clue in the sky.
+export const COMET_CRATERS = [
+  { id: 'cr-village', name: 'Ternwick crater', x: -58, z: 118 },
+  { id: 'cr-harbor', name: 'Gullhaven crater', x: 262, z: 108 },
+  { id: 'cr-keep', name: 'Barrow crater', x: -248, z: -226 },
+  { id: 'cr-tree', name: 'Listening crater', x: -124, z: -18 },
+  { id: 'cr-arch', name: 'Salt Arch crater', x: 306, z: -72 },
+  { id: 'cr-mill', name: 'Mothlight crater', x: 82, z: -252 },
+  { id: 'cr-falls', name: 'Cinder crater', x: -320, z: 212 },
+  { id: 'cr-ferry', name: 'Old Ferry crater', x: 98, z: 262 },
+  { id: 'cr-lake', name: 'Glassmere crater', x: 150, z: 150 },
+  { id: 'cr-causeway', name: 'Causeway crater', x: 104, z: 146 },
+  { id: 'cr-marsh', name: 'South Marsh crater', x: 20, z: 266 },
+  { id: 'cr-dune', name: 'East Dune crater', x: 172, z: -146 },
+];
+
 export function sheepPositions() {
   const rand = seededRandom(20261225);
   const out = [];
