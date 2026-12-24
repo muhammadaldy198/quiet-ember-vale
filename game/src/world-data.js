@@ -157,6 +157,52 @@ export const MAIL_DROPS = [
   { id: 'm-lake', name: 'Glassmere fisher', x: 225, z: 205 },
 ];
 
+// Seasonwheel class: one giant wheel turns the whole valley through
+// four seasons. Twelve shrines (three per season) only wake in their
+// season: winter freezes Glassmere into a road, spring floods the ford,
+// summer opens thermals, autumn drops the Listening Tree leaves.
+export const SEASONS = [
+  { id: 'spring', name: 'Spring', color: 0x7fd069, water: 0x3d9db8 },
+  { id: 'summer', name: 'Summer', color: 0xffc94d, water: 0x2e8fb8 },
+  { id: 'autumn', name: 'Autumn', color: 0xe07a3d, water: 0x35708e },
+  { id: 'winter', name: 'Winter', color: 0xdff2ff, water: 0xbfe3f2 },
+];
+
+export const SEASON_SHRINES = [
+  { id: 'sh-spring-village', season: 'spring', name: 'Ternwick spring shrine', x: -44, z: 72 },
+  { id: 'sh-spring-tree', season: 'spring', name: 'Listening spring shrine', x: -136, z: -26 },
+  { id: 'sh-spring-ferry', season: 'spring', name: 'Ferry spring shrine', x: 108, z: 262 },
+  { id: 'sh-summer-harbor', season: 'summer', name: 'Gullhaven summer shrine', x: 272, z: 142 },
+  { id: 'sh-summer-arch', season: 'summer', name: 'Salt Arch summer shrine', x: 316, z: -70 },
+  { id: 'sh-summer-mill', season: 'summer', name: 'Mothlight summer shrine', x: 92, z: -262 },
+  { id: 'sh-autumn-keep', season: 'autumn', name: 'Barrow autumn shrine', x: -258, z: -232 },
+  { id: 'sh-autumn-falls', season: 'autumn', name: 'Cinder autumn shrine', x: -330, z: 222 },
+  { id: 'sh-autumn-lake', season: 'autumn', name: 'Glassmere autumn shrine', x: 150, z: 150 },
+  { id: 'sh-winter-village', season: 'winter', name: 'Ternwick winter shrine', x: -16, z: 112 },
+  { id: 'sh-winter-harbor', season: 'winter', name: 'Gullhaven winter shrine', x: 300, z: 150 },
+  { id: 'sh-winter-keep', season: 'winter', name: 'Barrow winter shrine', x: -292, z: -262 },
+];
+
+export const SEASON_WHEEL = { name: 'The Seasonwheel', x: -92, z: 34 };
+
+// Valleyline class: one ember train loops the valley road forever and
+// the timetable is the arena. Twelve stops, nine landmarks, coal to
+// deliver before the boiler cools: miss the train and the road is long.
+export const TRAIN_STOPS = [
+  { id: 'st-village', name: 'Ternwick station', x: -30, z: 95 },
+  { id: 'st-harbor', name: 'Gullhaven station', x: 285, z: 130 },
+  { id: 'st-keep', name: 'Barrow Keep halt', x: -275, z: -250 },
+  { id: 'st-tree', name: 'Listening Tree halt', x: -150, z: -40 },
+  { id: 'st-arch', name: 'Salt Arch halt', x: 330, z: -95 },
+  { id: 'st-mill', name: 'Mothlight station', x: 105, z: -275 },
+  { id: 'st-falls', name: 'Cinder Falls halt', x: -345, z: 235 },
+  { id: 'st-ferry', name: 'Old Ferry station', x: 120, z: 285 },
+  { id: 'st-lake', name: 'Glassmere halt', x: 225, z: 205 },
+  { id: 'st-causeway', name: 'Causeway halt', x: 128, z: 168 },
+  { id: 'st-marsh', name: 'South Marsh halt', x: 42, z: 288 },
+  { id: 'st-dune', name: 'East Dune halt', x: 196, z: -168 },
+];
+
 export function sheepPositions() {
   const rand = seededRandom(20261225);
   const out = [];

@@ -4,6 +4,7 @@
 import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
   STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
+  SEASONS, SEASON_SHRINES, SEASON_WHEEL, TRAIN_STOPS, ROAD_LOOP,
   shardPositions, LAKE,
 } from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
@@ -352,6 +353,221 @@ for (const thermal of THERMALS) {
 }
 scene.add(thermalGroup);
 
+// The Seasonwheel: a forty-metre wheel with four season quadrants on
+// the Ternwick hill, plus twelve shrine stones ringed in season color.
+const seasonWheel = new THREE.Group();
+seasonWheel.name = 'the-seasonwheel';
+{
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(19, 1.5, 12, 64),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.8 }),
+  );
+  rim.castShadow = true;
+  seasonWheel.add(rim);
+  SEASONS.forEach((season, i) => {
+    const quadrant = new THREE.Mesh(
+      new THREE.CircleGeometry(17.6, 24, (i / 4) * Math.PI * 2, Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: season.color, transparent: true, opacity: 0.55,
+        side: THREE.DoubleSide,
+      }),
+    );
+    quadrant.name = 'season-quadrant-' + season.id;
+    seasonWheel.add(quadrant);
+    const spoke = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.55, 18.5, 8),
+      new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.85 }),
+    );
+    const a = (i / 4) * Math.PI * 2;
+    spoke.position.set(Math.cos(a) * 9.2, Math.sin(a) * 9.2, 0);
+    spoke.rotation.z = a - Math.PI / 2;
+    seasonWheel.add(spoke);
+  });
+  const hub = new THREE.Mesh(
+    new THREE.SphereGeometry(2.6, 18, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+  );
+  seasonWheel.add(hub);
+  seasonWheel.position.set(
+    SEASON_WHEEL.x, heightAt(SEASON_WHEEL.x, SEASON_WHEEL.z) + 21, SEASON_WHEEL.z,
+  );
+  seasonWheel.rotation.y = 0.7;
+}
+scene.add(seasonWheel);
+for (const side of [-13, 13]) {
+  const leg = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.1, 1.5, 24, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 }),
+  );
+  leg.position.set(
+    SEASON_WHEEL.x + side * Math.cos(0.7),
+    heightAt(SEASON_WHEEL.x, SEASON_WHEEL.z) + 10,
+    SEASON_WHEEL.z - side * Math.sin(0.7),
+  );
+  leg.rotation.z = side > 0 ? 0.5 : -0.5;
+  scene.add(leg);
+}
+
+const shrineLamps = new Map();
+for (const shrine of SEASON_SHRINES) {
+  const season = SEASONS.find((s) => s.id === shrine.season);
+  const group = new THREE.Group();
+  group.name = 'season-shrine-' + shrine.id;
+  const stone = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 7.5, 2.2),
+    new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.95 }),
+  );
+  stone.position.y = 3.75;
+  stone.castShadow = true;
+  group.add(stone);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(4.4, 0.4, 8, 36),
+    new THREE.MeshBasicMaterial({ color: season.color }),
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.5;
+  group.add(ring);
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(1.1, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0x666666 }),
+  );
+  lamp.position.y = 8.6;
+  group.add(lamp);
+  shrineLamps.set(shrine.id, lamp);
+  group.position.set(shrine.x, heightAt(shrine.x, shrine.z), shrine.z);
+  scene.add(group);
+}
+
+// Valleyline ember train: locomotive, tender and two coaches looping
+// the road, steam puffs, and twelve station signs with red/green lamps.
+const trainGroup = new THREE.Group();
+trainGroup.name = 'valleyline-ember-train';
+{
+  const boiler = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.1, 2.1, 11, 16),
+    new THREE.MeshStandardMaterial({ color: 0x2e7f9e, roughness: 0.45 }),
+  );
+  boiler.rotation.z = Math.PI / 2;
+  boiler.position.set(4, 3.4, 0);
+  boiler.castShadow = true;
+  trainGroup.add(boiler);
+  const cab = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 5.6, 4.6),
+    new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.6 }),
+  );
+  cab.position.set(-3.4, 4.2, 0);
+  cab.castShadow = true;
+  trainGroup.add(cab);
+  const chimney = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.8, 1.15, 3.4, 12),
+    new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 }),
+  );
+  chimney.position.set(8.2, 6.8, 0);
+  trainGroup.add(chimney);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(1.25, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffc94d }),
+  );
+  dome.position.set(4.6, 5.7, 0);
+  trainGroup.add(dome);
+  for (let car = 0; car < 3; car++) {
+    const coach = new THREE.Mesh(
+      new THREE.BoxGeometry(9, 4.4, 4.4),
+      new THREE.MeshStandardMaterial({
+        color: [0x8a6238, 0x51a06b, 0xe07a3d][car], roughness: 0.7,
+      }),
+    );
+    coach.position.set(-11.5 - car * 10.4, 3.6, 0);
+    coach.castShadow = true;
+    trainGroup.add(coach);
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 0.8, 5),
+      new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 }),
+    );
+    roof.position.set(-11.5 - car * 10.4, 6.1, 0);
+    trainGroup.add(roof);
+  }
+  for (let i = 0; i < 8; i++) {
+    const wheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.35, 1.35, 0.6, 16),
+      new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 }),
+    );
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(7.5 - i * 5.4, 1.35, 2.1);
+    trainGroup.add(wheel);
+    const wheel2 = wheel.clone();
+    wheel2.position.z = -2.1;
+    trainGroup.add(wheel2);
+  }
+  for (let i = 0; i < 6; i++) {
+    const puff = new THREE.Mesh(
+      new THREE.SphereGeometry(1.3 + i * 0.45, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 }),
+    );
+    puff.position.set(8.2 - i * 1.7, 9 + i * 1.5, 0);
+    puff.name = 'steam-puff';
+    trainGroup.add(puff);
+  }
+}
+scene.add(trainGroup);
+
+const stopLamps = new Map();
+for (const stop of TRAIN_STOPS) {
+  const group = new THREE.Group();
+  group.name = 'train-stop-' + stop.id;
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.5, 7.5, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 }),
+  );
+  post.position.y = 3.75;
+  group.add(post);
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(6.4, 1.7, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0xf5efe2, roughness: 0.8 }),
+  );
+  board.position.y = 7.6;
+  group.add(board);
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.95, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xe0513d }),
+  );
+  lamp.position.y = 9.2;
+  group.add(lamp);
+  stopLamps.set(stop.id, lamp);
+  group.position.set(stop.x + 7, heightAt(stop.x + 7, stop.z + 7), stop.z + 7);
+  scene.add(group);
+}
+
+function trainPosition(t) {
+  const pts = ROAD_LOOP;
+  const total = pts.length;
+  const f = ((t % 1) + 1) % 1 * total;
+  const i = Math.floor(f) % total;
+  const j = (i + 1) % total;
+  const u = f - Math.floor(f);
+  return {
+    x: pts[i][0] + (pts[j][0] - pts[i][0]) * u,
+    z: pts[i][1] + (pts[j][1] - pts[i][1]) * u,
+    yaw: Math.atan2(-(pts[j][1] - pts[i][1]), pts[j][0] - pts[i][0]),
+  };
+}
+
+function currentSeason() {
+  return SEASONS[state.seasonIndex % SEASONS.length];
+}
+function applySeason() {
+  const season = currentSeason();
+  water.material.color.setHex(season.water);
+  water.material.opacity = season.id === 'winter' ? 0.96 : 0.78;
+  for (const shrine of SEASON_SHRINES) {
+    const lamp = shrineLamps.get(shrine.id);
+    if (!lamp) continue;
+    lamp.material.color.setHex(state.wokenShrines.has(shrine.id)
+      ? 0xffdf6b
+      : shrine.season === season.id ? season.color : 0x666666);
+  }
+}
+
 function stormFrontX() {
   // The front crosses the whole valley every 180 seconds, west to east.
   return -520 + ((state.elapsed % 180) / 180) * 1040;
@@ -383,7 +599,7 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'skypost',
+  objectiveMode: 'train',
   beaconCursor: 0,
   rescued: new Set(),
   carrying: null,
@@ -391,6 +607,11 @@ const state = {
   closedShutters: new Set(),
   pennedSheep: new Set(),
   deliveredMail: new Set(),
+  seasonIndex: 3,
+  wokenShrines: new Set(),
+  servedStops: new Set(),
+  ridingTrain: false,
+  trainT: 0.12,
   balloon: { x: -46, z: 78, y: 0, vy: 0, yaw: 1.2 },
   flying: false,
   stamina: 1,
@@ -438,6 +659,29 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.objectiveMode === 'train' && !state.carrying) {
+    const waiting = TRAIN_STOPS.filter((s) => !state.servedStops.has(s.id));
+    if (waiting.length) {
+      const stop = waiting.reduce((best, s) =>
+        Math.hypot(state.player.x - s.x, state.player.z - s.z)
+          < Math.hypot(state.player.x - best.x, state.player.z - best.z) ? s : best);
+      return { x: stop.x, z: stop.z, name: stop.name, kind: 'stop', stop };
+    }
+  }
+  if (state.objectiveMode === 'season' && !state.carrying) {
+    const season = currentSeason();
+    const awake = SEASON_SHRINES.filter((s) =>
+      s.season === season.id && !state.wokenShrines.has(s.id));
+    if (awake.length) {
+      const shrine = awake.reduce((best, s) =>
+        Math.hypot(state.player.x - s.x, state.player.z - s.z)
+          < Math.hypot(state.player.x - best.x, state.player.z - best.z) ? s : best);
+      return { x: shrine.x, z: shrine.z, name: shrine.name, kind: 'shrine', shrine };
+    }
+    return {
+      x: SEASON_WHEEL.x, z: SEASON_WHEEL.z, name: SEASON_WHEEL.name, kind: 'wheel',
+    };
+  }
   if (state.objectiveMode === 'skypost' && !state.carrying) {
     const waiting = MAIL_DROPS.filter((m) => !state.deliveredMail.has(m.id));
     if (waiting.length) {
@@ -527,7 +771,11 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.objectiveMode === 'skypost') {
+  if (state.objectiveMode === 'train') {
+    state.objectiveMode = 'season';
+  } else if (state.objectiveMode === 'season') {
+    state.objectiveMode = 'skypost';
+  } else if (state.objectiveMode === 'skypost') {
     state.objectiveMode = 'storm';
   } else if (state.objectiveMode === 'storm') {
     state.objectiveMode = 'rescue';
@@ -555,6 +803,18 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  const train = trainPosition(state.trainT);
+  if (state.ridingTrain) {
+    for (const stop of TRAIN_STOPS) {
+      if (!state.servedStops.has(stop.id) && dist(stop.x, stop.z) < 26) {
+        return { kind: 'stop', stop, label: `E — deliver coal at ${stop.name}` };
+      }
+    }
+    return { kind: 'exit-train', label: 'E — step off the Valleyline train' };
+  }
+  if (dist(train.x, train.z) < 20) {
+    return { kind: 'enter-train', label: 'E — board the Valleyline ember train' };
+  }
   if (state.flying) {
     for (const drop of MAIL_DROPS) {
       if (!state.deliveredMail.has(drop.id) && dist(drop.x, drop.z) < 22) {
@@ -562,6 +822,17 @@ function nearestInteractable() {
       }
     }
     return { kind: 'exit-balloon', label: 'E — land the mail balloon' };
+  }
+  if (dist(SEASON_WHEEL.x, SEASON_WHEEL.z) < 24) {
+    const next = SEASONS[(state.seasonIndex + 1) % SEASONS.length];
+    return { kind: 'wheel', label: `E — turn the Seasonwheel to ${next.name}` };
+  }
+  for (const shrine of SEASON_SHRINES) {
+    if (!state.wokenShrines.has(shrine.id) && dist(shrine.x, shrine.z) < 10) {
+      return shrine.season === currentSeason().id
+        ? { kind: 'shrine', shrine, label: `E — wake the ${shrine.name}` }
+        : { kind: 'shrine-asleep', shrine, label: `${shrine.name} sleeps until ${shrine.season}` };
+    }
   }
   if (dist(state.balloon.x, state.balloon.z) < 12) {
     return { kind: 'enter-balloon', label: 'E — fly the Skypost balloon (thermals lift you)' };
@@ -694,8 +965,42 @@ function interact() {
       ? '✉ All ten rooftops served — Skypost complete ✉'
       : `✉ Mail dropped for ${action.drop.name} — ${state.deliveredMail.size}/10 rooftops · +2 ◆`, 5);
     saveProgress();
+  } else if (action.kind === 'wheel') {
+    state.seasonIndex = (state.seasonIndex + 1) % SEASONS.length;
+    applySeason();
+    audio.beaconChime();
+    const season = currentSeason();
+    toast(season.id === 'winter'
+      ? '❄ Winter turns — Glassmere freezes into a road'
+      : `🍂 The Seasonwheel turns to ${season.name} — its shrines wake`, 5);
+  } else if (action.kind === 'shrine') {
+    state.wokenShrines.add(action.shrine.id);
+    state.shards += 2;
+    applySeason();
+    audio.contractChime();
+    toast(state.wokenShrines.size >= SEASON_SHRINES.length
+      ? '✦ All twelve shrines awake — the year belongs to the valley ✦'
+      : `✦ ${action.shrine.name} awake — ${state.wokenShrines.size}/12 shrines · +2 ◆`, 5);
+    saveProgress();
+  } else if (action.kind === 'enter-train') {
+    state.ridingTrain = true;
+    toast('🚂 Valleyline — deliver coal at twelve stops, E to step off', 4);
+  } else if (action.kind === 'exit-train') {
+    state.ridingTrain = false;
+    state.player.y = heightAt(state.player.x, state.player.z);
+    toast('Off the train — the timetable waits for no one', 3);
+  } else if (action.kind === 'stop') {
+    state.servedStops.add(action.stop.id);
+    const lamp = stopLamps.get(action.stop.id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.servedStops.size >= TRAIN_STOPS.length
+      ? '🚂 All twelve stops served — the Valleyline runs warm'
+      : `🚂 Coal delivered at ${action.stop.name} — ${state.servedStops.size}/12 stops · +2 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of Skypost', action.person.userData.line);
+    showDialogue('Villager of the Valleyline', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -707,6 +1012,25 @@ function updateQuestCard() {
     $('quest-title').textContent = 'Tidebound valley safe ✦';
     $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
     $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'stop') {
+    const train = trainPosition(state.trainT);
+    $('quest-title').textContent = `Deliver coal at ${objective.stop.name}`;
+    $('quest-detail').textContent =
+      `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · train is ${Math.round(Math.hypot(p.x - train.x, p.z - train.z))} m away · miss it and the road is long`;
+    $('quest-progress').textContent =
+      `🚂 ${state.servedStops.size}/12 stops · 1 ember train · Tab: season task`;
+  } else if (objective && objective.kind === 'shrine') {
+    $('quest-title').textContent = `Wake the ${objective.shrine.name}`;
+    $('quest-detail').textContent =
+      `${currentSeason().name} holds the valley · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · winter freezes Glassmere into a road`;
+    $('quest-progress').textContent =
+      `🍂 ${state.wokenShrines.size}/12 shrines · 4 seasons · Tab: skypost task`;
+  } else if (objective && objective.kind === 'wheel') {
+    $('quest-title').textContent = 'Turn the Seasonwheel';
+    $('quest-detail').textContent =
+      `Every ${currentSeason().name} shrine is awake · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m to the wheel`;
+    $('quest-progress').textContent =
+      `🍂 ${state.wokenShrines.size}/12 shrines · 4 seasons · Tab: skypost task`;
   } else if (objective && objective.kind === 'mail') {
     $('quest-title').textContent = `Drop mail for ${objective.drop.name}`;
     $('quest-detail').textContent =
@@ -745,9 +1069,9 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `✉ ${state.deliveredMail.size}/10 mail · 🔔 ${state.closedShutters.size}/6 shutters`;
+    `🚂 ${state.servedStops.size}/12 stops · 🍂 ${state.wokenShrines.size}/12 shrines`;
   $('stat-shards').textContent =
-    `🎈 8 thermals · ⛵ ${state.rescued.size}/12 rescues · ◆ ${state.shards}`;
+    `✉ ${state.deliveredMail.size}/10 mail · ⛵ ${state.rescued.size}/12 rescues · ◆ ${state.shards}`;
 }
 
 function nearestPlaceName() {
@@ -960,6 +1284,22 @@ function updateWorldLife(dt) {
       column.rotation.y += dt * 0.7;
     }
   });
+  state.trainT = (state.trainT + dt / 240) % 1;
+  const trainNow = trainPosition(state.trainT);
+  trainGroup.position.set(trainNow.x, heightAt(trainNow.x, trainNow.z) + 0.4, trainNow.z);
+  trainGroup.rotation.y = trainNow.yaw;
+  trainGroup.children.forEach((part) => {
+    if (part.name === 'steam-puff') {
+      part.scale.setScalar(1 + Math.sin(t * 3 + part.position.x) * 0.18);
+    }
+  });
+  if (state.ridingTrain) {
+    state.player.x = trainNow.x;
+    state.player.z = trainNow.z;
+    state.player.y = heightAt(trainNow.x, trainNow.z) + 5.5;
+  }
+  seasonWheel.rotation.z +=
+    ((state.seasonIndex * Math.PI / 2) - seasonWheel.rotation.z) * Math.min(1, dt * 1.4);
   const frontX = stormFrontX();
   stormWall.position.set(frontX, 70, 0);
   lightning.position.set(frontX + Math.sin(t * 0.7) * 60, 55, Math.cos(t * 0.53) * 220);
@@ -1099,17 +1439,28 @@ function applyScreenshotPose() {
   }
   state.pennedSheep = new Set(['sheep-0', 'sheep-1', 'sheep-2', 'sheep-3', 'sheep-4']);
   state.deliveredMail = new Set(['m-village', 'm-tree', 'm-keep']);
+  state.wokenShrines = new Set([
+    'sh-spring-village', 'sh-spring-tree', 'sh-summer-harbor',
+    'sh-autumn-lake', 'sh-winter-village',
+  ]);
+  state.seasonIndex = 3;
+  applySeason();
+  state.servedStops = new Set(['st-village', 'st-tree', 'st-keep', 'st-mill']);
+  for (const id of state.servedStops) {
+    const lamp = stopLamps.get(id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+  }
+  state.trainT = 0.025;
   state.shards = 6;
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    // Skypost frame: striped mail balloon over the village road, buggy
-    // below, thermal column, lake and harbor beyond — sky route proof.
-    Object.assign(state.player, { x: -6, z: 92, yaw: 1.35 });
-    Object.assign(state.vehicle, { x: 16, z: 118, yaw: 1.3 });
-    state.balloon = { x: -6, z: 92, y: 24, vy: 0, yaw: 1.35 };
-    state.flying = true;
-    state.camYaw = 1.35; state.camPitch = 0.3; state.camDist = 34;
+    // Valleyline frame: ember train crossing the village road in front of
+    // Wren and buggy, station sign, lake and harbor beyond.
+    Object.assign(state.player, { x: 6, z: 142, yaw: 3.05 });
+    Object.assign(state.vehicle, { x: 22, z: 150, yaw: 1.4 });
+    state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
+    state.camYaw = 3.05; state.camPitch = 0.25; state.camDist = 36;
     state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: 150, z: 120, yaw: 1.62 });
@@ -1142,7 +1493,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('🎈 Ride eight thermals — drop mail on ten rooftops', 5);
+  toast('🚂 One ember train, twelve stops — miss it and the road is long', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };
