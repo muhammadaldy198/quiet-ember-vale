@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embervale — relight the seven beacons</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<header id="title-card">
+  <h1>EMBERVALE</h1>
+  <p id="subtitle">Relight the seven beacons of the valley</p>
+</header>
+
+<section id="quest-card" aria-label="Current task">
+  <div id="quest-kicker">TASK</div>
+  <div id="quest-title">Relight the beacons</div>
+  <div id="quest-detail">Follow the gold route on the map.</div>
+  <div id="quest-progress"></div>
+</section>
+
+<canvas id="compass" width="460" height="42"></canvas>
+
+<div id="stats-card">
+  <span id="stat-beacons">▲ 0/7 beacons</span>
+  <span id="stat-shards">◆ 0 ember shards</span>
+  <span id="stat-place">Ternwick Village</span>
+</div>
+
+<div id="stamina-wrap"><div id="stamina-bar"></div></div>
+<div id="speed-card" hidden><span id="speed-value">0</span><small>km/h · brass buggy</small></div>
+
+<canvas id="minimap" width="216" height="216"></canvas>
+<div id="map-caption">Gold dashes: your route · M: full map</div>
+
+<div id="prompt" hidden></div>
+<div id="toast" hidden></div>
+<div id="dialogue" hidden>
+  <div id="dialogue-name">Villager</div>
+  <div id="dialogue-text"></div>
+</div>
+
+<section id="map-overlay" hidden aria-label="Map of Embervale">
+  <h2>Map of Embervale — nine landmarks, seven beacons, one route</h2>
+  <canvas id="fullmap" width="760" height="760"></canvas>
+  <p id="map-legend">▲ beacon (gold = lit) · ○ landmark · gold dashes = road route to your task · M or Esc closes</p>
+</section>
+
+<footer id="controls-card">
+  <strong>WASD</strong> walk · <strong>Shift</strong> run · <strong>Space</strong> jump ·
+  <strong>E</strong> talk / drive / relight · <strong>Mouse drag</strong> look ·
+  <strong>Wheel</strong> zoom · <strong>M</strong> map · <strong>Tab</strong> next task
+</footer>
+
+<script src="vendor/three.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

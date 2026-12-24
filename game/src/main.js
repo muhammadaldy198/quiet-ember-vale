@@ -1,0 +1,684 @@
+// Embervale main loop: crossing one connected valley on foot, by buggy
+// and by swimming, relighting seven beacons and running delivery routes.
+import { LANDMARKS, BEACONS, CONTRACTS, shardPositions, LAKE } from './world-data.js';
+import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
+import { buildAllBuildings } from './buildings.js';
+import {
+  buildForest, buildListeningTree, buildMeadowDetails, buildClouds,
+  buildBirdFlock, buildDeerHerd, buildEmberMotes, buildShardCrystals,
+} from './nature.js';
+import { buildLamplighter, animateLamplighter, buildBrassBuggy, buildVillagers } from './actors.js';
+import { drawMinimap, drawFullMap, drawCompass } from './hud.js';
+import { ValleyAudio } from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function angleLerp(a, b, t) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xa8c8e0, 260, 1050);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 2400);
+
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x4a90c9) },
+  horizonColor: { value: new THREE.Color(0xd9ecf7) },
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(1500, 24, 14),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 topColor; uniform vec3 horizonColor; varying vec3 vP;' +
+      'void main(){ float h = clamp(normalize(vP).y * 1.6 + 0.18, 0.0, 1.0);' +
+      ' gl_FragColor = vec4(mix(horizonColor, topColor, pow(h, 0.75)), 1.0); }',
+  }),
+);
+sky.name = 'gradient-sky-dome';
+scene.add(sky);
+
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.55);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -150; sun.shadow.camera.right = 150;
+sun.shadow.camera.top = 150; sun.shadow.camera.bottom = -150;
+sun.shadow.camera.far = 520;
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target);
+const hemisphere = new THREE.HemisphereLight(0xbfe0f5, 0x5d7a44, 0.58);
+scene.add(hemisphere);
+
+function buildStars() {
+  const count = 700;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const e = Math.random() * Math.PI * 0.48 + 0.06;
+    positions.set([
+      Math.cos(a) * Math.cos(e) * 1350,
+      Math.sin(e) * 1350,
+      Math.sin(a) * Math.cos(e) * 1350,
+    ], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const stars = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xffffff, size: 2.4, sizeAttenuation: false, transparent: true, opacity: 0,
+  }));
+  stars.name = 'night-stars';
+  return stars;
+}
+const stars = buildStars();
+scene.add(stars);
+
+const buildings = buildAllBuildings();
+const water = buildWater();
+const clouds = buildClouds();
+const birds = buildBirdFlock();
+const deer = buildDeerHerd();
+const motes = buildEmberMotes();
+const shardData = shardPositions();
+const shardGroup = buildShardCrystals(shardData);
+const villagers = buildVillagers();
+const wren = buildLamplighter();
+const buggy = buildBrassBuggy();
+scene.add(
+  buildTerrain(), water, buildRouteMarkers(), buildings, buildForest(),
+  buildListeningTree(), buildMeadowDetails(), clouds, birds, deer, motes,
+  shardGroup, villagers, wren, buggy,
+);
+
+const harborBoats = [];
+buildings.traverse((obj) => { if (obj.name === 'gullhaven-fishing-boat') harborBoats.push(obj); });
+const objectiveMarker = new THREE.Mesh(
+  new THREE.OctahedronGeometry(1.7),
+  new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+);
+objectiveMarker.name = 'golden-objective-marker';
+scene.add(objectiveMarker);
+
+const audio = new ValleyAudio();
+const state = {
+  player: { x: -108, z: 96, y: 0, vy: 0, yaw: 1.72, speed: 0, grounded: true },
+  vehicle: { x: -94, z: 103, yaw: 1.62, speed: 0, steer: 0 },
+  driving: false,
+  camYaw: 1.72, camPitch: 0.28, camDist: 25,
+  litBeacons: new Set(),
+  shards: 0,
+  collectedShards: new Set(),
+  discovered: new Set(['village']),
+  activeContract: null,
+  contractDeadline: 0,
+  objectiveMode: 'beacon',
+  beaconCursor: 0,
+  stamina: 1,
+  timeOfDay: 0.32,
+  elapsed: 0,
+  toastUntil: 0,
+  dialogueUntil: 0,
+  stepTimer: 0,
+  mapOpen: false,
+  finished: false,
+};
+
+function saveProgress() {
+  try {
+    localStorage.setItem('embervale-save-v1', JSON.stringify({
+      lit: [...state.litBeacons], shards: state.shards,
+      collected: [...state.collectedShards], discovered: [...state.discovered],
+    }));
+  } catch (err) { /* private mode: play without saving */ }
+}
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem('embervale-save-v1');
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    state.litBeacons = new Set(saved.lit || []);
+    state.shards = saved.shards || 0;
+    state.collectedShards = new Set(saved.collected || []);
+    state.discovered = new Set(saved.discovered || ['village']);
+  } catch (err) { /* fresh valley */ }
+}
+loadProgress();
+
+function applyBeaconVisuals() {
+  for (const group of buildings.userData.beaconGroups) {
+    const lit = state.litBeacons.has(group.userData.beacon.id);
+    group.userData.beam.visible = lit;
+    group.userData.light.intensity = lit ? 1.6 : 0;
+    group.userData.crystal.material.color.set(lit ? 0xff8c1a : 0x4a4a55);
+  }
+  shardGroup.children.forEach((crystal, i) => {
+    crystal.visible = !state.collectedShards.has(i);
+  });
+}
+applyBeaconVisuals();
+
+function currentObjective() {
+  if (state.objectiveMode === 'contract' && state.activeContract) {
+    const target = LANDMARKS.find((l) => l.id === state.activeContract.to);
+    return { x: target.x, z: target.z, name: target.name, kind: 'contract' };
+  }
+  const unlit = BEACONS.filter((b) => !state.litBeacons.has(b.id));
+  if (!unlit.length) return null;
+  const beacon = unlit[state.beaconCursor % unlit.length];
+  return { x: beacon.x, z: beacon.z, name: beacon.name, kind: 'beacon', beacon };
+}
+
+function toast(message, seconds = 3.6) {
+  const el = $('toast');
+  el.textContent = message;
+  el.hidden = false;
+  state.toastUntil = state.elapsed + seconds;
+}
+function showDialogue(name, text) {
+  $('dialogue-name').textContent = name.toUpperCase();
+  $('dialogue-text').textContent = text;
+  $('dialogue').hidden = false;
+  state.dialogueUntil = state.elapsed + 5;
+}
+
+const keys = new Set();
+let dragging = false;
+let lastMouse = null;
+window.addEventListener('keydown', (event) => {
+  audio.start();
+  if (event.code === 'Tab') { event.preventDefault(); cycleObjective(); }
+  if (event.code === 'KeyM') toggleMap();
+  if (event.code === 'Escape' && state.mapOpen) toggleMap();
+  if (event.code === 'KeyE' && !event.repeat) interact();
+  keys.add(event.code);
+});
+window.addEventListener('keyup', (event) => keys.delete(event.code));
+window.addEventListener('pointerdown', (event) => {
+  audio.start();
+  dragging = true;
+  lastMouse = [event.clientX, event.clientY];
+});
+window.addEventListener('pointerup', () => { dragging = false; });
+window.addEventListener('pointermove', (event) => {
+  if (!dragging || !lastMouse) return;
+  state.camYaw -= (event.clientX - lastMouse[0]) * 0.0052;
+  state.camPitch = clamp(state.camPitch + (event.clientY - lastMouse[1]) * 0.004, 0.06, 1.15);
+  lastMouse = [event.clientX, event.clientY];
+});
+window.addEventListener('wheel', (event) => {
+  state.camDist = clamp(state.camDist + Math.sign(event.deltaY) * 3, 12, 52);
+}, { passive: true });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function cycleObjective() {
+  if (state.activeContract && state.objectiveMode === 'beacon') {
+    state.objectiveMode = 'contract';
+  } else {
+    state.objectiveMode = 'beacon';
+    state.beaconCursor += 1;
+  }
+  updateQuestCard();
+}
+function toggleMap() {
+  state.mapOpen = !state.mapOpen;
+  $('map-overlay').hidden = !state.mapOpen;
+  if (state.mapOpen) {
+    drawFullMap($('fullmap'), state.player, currentObjective(), state.litBeacons, state.discovered);
+  }
+}
+
+function nearestInteractable() {
+  const p = state.player;
+  const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
+  if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  for (const b of BEACONS) {
+    if (!state.litBeacons.has(b.id) && dist(b.x, b.z) < 10) {
+      return state.shards > 0
+        ? { kind: 'beacon', beacon: b, label: `E — relight ${b.name} (1 ember shard)` }
+        : { kind: 'beacon-poor', beacon: b, label: `${b.name} needs 1 ember shard ◆ nearby` };
+    }
+  }
+  if (dist(state.vehicle.x, state.vehicle.z) < 7) {
+    return { kind: 'enter-vehicle', label: 'E — drive the brass buggy' };
+  }
+  if (state.activeContract) {
+    const target = LANDMARKS.find((l) => l.id === state.activeContract.to);
+    if (dist(target.x, target.z) < 17) {
+      return { kind: 'deliver', label: `E — deliver: ${state.activeContract.title}` };
+    }
+  } else {
+    for (const contract of CONTRACTS) {
+      const board = LANDMARKS.find((l) => l.id === contract.from);
+      if (dist(board.x, board.z) < 14) {
+        return { kind: 'contract', contract, label: `E — contract: ${contract.title} (+${contract.pay} ◆)` };
+      }
+    }
+  }
+  for (const person of villagers.children) {
+    if (dist(person.position.x, person.position.z) < 5.5) {
+      return { kind: 'talk', person, label: 'E — talk' };
+    }
+  }
+  return null;
+}
+
+function interact() {
+  const action = nearestInteractable();
+  if (!action) return;
+  if (action.kind === 'enter-vehicle') {
+    state.driving = true;
+    toast('Brass buggy — W/S drive, A/D steer, E step out', 2.6);
+  } else if (action.kind === 'exit-vehicle') {
+    state.driving = false;
+    state.player.x = state.vehicle.x + Math.cos(state.vehicle.yaw) * 4.5;
+    state.player.z = state.vehicle.z - Math.sin(state.vehicle.yaw) * 4.5;
+    state.player.y = heightAt(state.player.x, state.player.z);
+  } else if (action.kind === 'beacon') {
+    state.shards -= 1;
+    state.litBeacons.add(action.beacon.id);
+    applyBeaconVisuals();
+    audio.beaconChime();
+    const count = state.litBeacons.size;
+    if (count >= BEACONS.length) {
+      state.finished = true;
+      toast('✦ All seven beacons lit — Embervale shines again! ✦', 8);
+    } else {
+      toast(`▲ ${action.beacon.name} relit — ${count}/7 · ${action.beacon.lore}`, 5);
+    }
+    saveProgress();
+  } else if (action.kind === 'contract') {
+    state.activeContract = action.contract;
+    state.contractDeadline = state.elapsed + action.contract.seconds;
+    state.objectiveMode = 'contract';
+    toast(`Contract: ${action.contract.title} — ${action.contract.note}`, 5);
+  } else if (action.kind === 'deliver') {
+    const early = state.elapsed < state.contractDeadline;
+    const pay = state.activeContract.pay + (early ? 1 : 0);
+    state.shards += pay;
+    audio.contractChime();
+    toast(`Delivered${early ? ' early' : ''}! +${pay} ember shards ◆`, 4);
+    state.activeContract = null;
+    state.objectiveMode = 'beacon';
+    saveProgress();
+  } else if (action.kind === 'talk') {
+    showDialogue('Villager of Embervale', action.person.userData.line);
+  }
+  updateQuestCard();
+}
+
+function updateQuestCard() {
+  const objective = currentObjective();
+  const p = state.player;
+  if (state.finished || state.litBeacons.size >= BEACONS.length) {
+    $('quest-title').textContent = 'Embervale shines again ✦';
+    $('quest-detail').textContent = 'Free-roam the valley: contracts, shards and nine landmarks await.';
+    $('quest-progress').textContent = '▲ 7/7 beacons lit';
+  } else if (objective && objective.kind === 'contract') {
+    const left = Math.max(0, Math.round(state.contractDeadline - state.elapsed));
+    $('quest-title').textContent = state.activeContract.title;
+    $('quest-detail').textContent =
+      `Deliver to ${objective.name} · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · early bonus ${left}s`;
+    $('quest-progress').textContent = `▲ ${state.litBeacons.size}/7 beacons · Tab: beacon task`;
+  } else if (objective) {
+    $('quest-title').textContent = `Relight ${objective.name}`;
+    $('quest-detail').textContent =
+      `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m by the gold route · costs 1 ember shard ◆`;
+    $('quest-progress').textContent =
+      `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
+  }
+  $('stat-beacons').textContent = `▲ ${state.litBeacons.size}/7 beacons`;
+  $('stat-shards').textContent = `◆ ${state.shards} ember shards`;
+}
+
+function nearestPlaceName() {
+  let best = null, bd = 1e18;
+  for (const lm of LANDMARKS) {
+    const d = Math.hypot(state.player.x - lm.x, state.player.z - lm.z);
+    if (d < bd) { bd = d; best = lm; }
+  }
+  if (bd < 130) return best.name;
+  const { x, z } = state.player;
+  if (z < -180) return 'The North Road';
+  if (x > 240) return 'East Meadow';
+  if (x < -240) return 'West Hills';
+  if (z > 190) return 'Glassmere Shore';
+  return 'Embervale Valley';
+}
+
+function updatePlayer(dt) {
+  const p = state.player;
+  const forwardInput = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0)
+    - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+  const sideInput = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0)
+    - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  const swimming = isWater(p.x, p.z) && p.y <= LAKE.level + 0.2;
+  const sprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && state.stamina > 0.02 && !swimming;
+  if (sprinting && (forwardInput || sideInput)) state.stamina = Math.max(0, state.stamina - dt * 0.24);
+  else state.stamina = Math.min(1, state.stamina + dt * 0.16);
+  let speedCap = 10.5;
+  if (swimming) speedCap = 4.6;
+  else if (onRoad(p.x, p.z)) speedCap = 12.4;
+  else speedCap = 8.6;
+  if (sprinting) speedCap *= 1.72;
+  const moveYaw = state.camYaw + Math.atan2(sideInput, forwardInput || 0.0001)
+    + (forwardInput < 0 ? Math.PI : 0);
+  const moving = forwardInput !== 0 || sideInput !== 0;
+  const targetSpeed = moving ? speedCap : 0;
+  p.speed = lerp(p.speed, targetSpeed, Math.min(1, dt * (moving ? 5.5 : 8)));
+  if (moving) {
+    p.yaw = angleLerp(p.yaw, moveYaw, Math.min(1, dt * 11));
+    const groundAhead = heightAt(p.x + Math.sin(p.yaw) * 3, p.z + Math.cos(p.yaw) * 3);
+    const slope = clamp(1 - Math.max(0, groundAhead - heightAt(p.x, p.z)) * 0.09, 0.45, 1);
+    p.x += Math.sin(p.yaw) * p.speed * slope * dt;
+    p.z += Math.cos(p.yaw) * p.speed * slope * dt;
+  }
+  p.x = clamp(p.x, -448, 448);
+  p.z = clamp(p.z, -448, 448);
+  const ground = heightAt(p.x, p.z);
+  if (swimming) {
+    p.y = lerp(p.y, LAKE.level - 0.55, Math.min(1, dt * 6));
+    p.vy = 0;
+    p.grounded = false;
+  } else {
+    if ((keys.has('Space')) && p.grounded) { p.vy = 10.5; p.grounded = false; }
+    p.vy -= 26 * dt;
+    p.y += p.vy * dt;
+    if (p.y <= ground) { p.y = ground; p.vy = 0; p.grounded = true; }
+  }
+  wren.position.set(p.x, p.y + (swimming ? Math.sin(state.elapsed * 2.4) * 0.16 : 0), p.z);
+  wren.rotation.y = p.yaw;
+  wren.rotation.x = swimming ? 0.5 : clamp(p.speed * 0.006, 0, 0.1);
+  animateLamplighter(wren, p.speed, state.elapsed, swimming);
+  if (moving && p.grounded) {
+    state.stepTimer -= dt * p.speed;
+    if (state.stepTimer <= 0) { state.stepTimer = 4.4; audio.step(); }
+  }
+  if (swimming && moving && Math.random() < dt * 2.2) audio.splash();
+  return swimming;
+}
+
+function updateVehicle(dt) {
+  const v = state.vehicle;
+  const throttle = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0)
+    - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+  const steerInput = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0)
+    - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+  if (state.driving) {
+    const cap = onRoad(v.x, v.z) ? 36 : 21;
+    v.speed += throttle * (throttle > 0 ? 17 : 24) * dt;
+    v.speed -= v.speed * (throttle === 0 ? 0.55 : 0.16) * dt;
+    v.speed = clamp(v.speed, -11, cap);
+    v.steer = lerp(v.steer, steerInput * 0.52, Math.min(1, dt * 7));
+    v.yaw += v.steer * clamp(v.speed / 13, -1.6, 1.6) * dt * 0.92;
+    v.x += Math.sin(v.yaw) * v.speed * dt;
+    v.z += Math.cos(v.yaw) * v.speed * dt;
+    v.x = clamp(v.x, -448, 448);
+    v.z = clamp(v.z, -448, 448);
+    state.player.x = v.x;
+    state.player.z = v.z;
+    state.player.yaw = v.yaw;
+  } else {
+    v.speed = lerp(v.speed, 0, Math.min(1, dt * 3));
+  }
+  const ground = heightAt(v.x, v.z);
+  const ahead = heightAt(v.x + Math.sin(v.yaw) * 4, v.z + Math.cos(v.yaw) * 4);
+  const side = heightAt(v.x + Math.cos(v.yaw) * 3, v.z - Math.sin(v.yaw) * 3);
+  buggy.position.set(v.x, Math.max(ground, LAKE.level - 0.4) + 0.12, v.z);
+  buggy.rotation.set(
+    clamp(Math.atan2(ground - ahead, 4), -0.42, 0.42),
+    v.yaw,
+    clamp(Math.atan2(side - ground, 3) * 0.7, -0.3, 0.3),
+  );
+  for (const pivot of buggy.userData.wheels) {
+    pivot.userData.wheel.rotation.x += v.speed * dt / 0.92;
+    pivot.userData.hub.rotation.x += v.speed * dt / 0.92;
+    if (pivot.userData.front) pivot.rotation.y = v.steer;
+  }
+  if (state.driving) {
+    wren.position.set(v.x, buggy.position.y + 2.15, v.z);
+    wren.rotation.y = v.yaw;
+    animateLamplighter(wren, 0, state.elapsed, false);
+  }
+  $('speed-card').hidden = !state.driving;
+  $('speed-value').textContent = String(Math.round(Math.abs(v.speed) * 3.2));
+}
+
+function updateWorldLife(dt) {
+  const t = state.elapsed;
+  buildings.userData.windmillSails.rotation.z += dt * 0.55;
+  for (const group of buildings.userData.beaconGroups) {
+    group.userData.crystal.rotation.y += dt * 1.4;
+    if (group.userData.beam.visible) {
+      group.userData.beam.material.opacity = 0.24 + Math.sin(t * 2.2 + group.position.x) * 0.05;
+    }
+  }
+  clouds.children.forEach((cloud) => {
+    cloud.position.x += cloud.userData.drift * dt;
+    if (cloud.position.x > 620) cloud.position.x = -620;
+  });
+  birds.children.forEach((bird) => {
+    const u = bird.userData;
+    const a = t * u.speed + u.phase;
+    bird.position.set(Math.cos(a) * u.radius - 40, u.height + Math.sin(t * 0.7 + u.phase) * 4, Math.sin(a) * u.radius + 30);
+    bird.rotation.y = -a;
+    const flap = Math.sin(t * 9 + u.phase * 4) * 0.65;
+    bird.children[0].rotation.z = flap;
+    bird.children[1].rotation.z = -flap;
+  });
+  deer.children.forEach((animal) => {
+    const u = animal.userData;
+    const d = Math.hypot(state.player.x - animal.position.x, state.player.z - animal.position.z);
+    if (d < 26) u.flee = 1;
+    u.flee = Math.max(0, u.flee - dt * 0.25);
+    const graze = t * 0.11 + u.phase;
+    const targetX = u.homeX + Math.cos(graze) * 26 + (u.flee ? (animal.position.x - state.player.x) * 1.6 : 0);
+    const targetZ = u.homeZ + Math.sin(graze * 1.3) * 22 + (u.flee ? (animal.position.z - state.player.z) * 1.6 : 0);
+    const dx = targetX - animal.position.x;
+    const dz = targetZ - animal.position.z;
+    const speed = u.flee > 0.2 ? 13 : 1.7;
+    const len = Math.hypot(dx, dz) || 1;
+    animal.position.x += dx / len * Math.min(len, speed * dt);
+    animal.position.z += dz / len * Math.min(len, speed * dt);
+    animal.position.y = heightAt(animal.position.x, animal.position.z)
+      + (u.flee > 0.2 ? Math.abs(Math.sin(t * 8 + u.phase)) * 0.55 : 0);
+    animal.rotation.y = Math.atan2(dx, dz) - Math.PI / 2;
+  });
+  villagers.children.forEach((person) => {
+    const u = person.userData;
+    const a = t * 0.07 + u.phase;
+    const x = u.homeX + Math.cos(a) * u.radius;
+    const z = u.homeZ + Math.sin(a * 1.35) * u.radius * 0.7;
+    person.position.set(x, heightAt(x, z) + Math.abs(Math.sin(t * 4.4 + u.phase)) * 0.09, z);
+    person.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a * 1.35));
+  });
+  for (const boat of harborBoats) {
+    boat.position.y = 1.15 + Math.sin(t * 1.1 + boat.userData.bobPhase) * 0.16;
+    boat.rotation.z = Math.sin(t * 0.9 + boat.userData.bobPhase) * 0.035;
+  }
+  motes.rotation.y = t * 0.004;
+  water.material.opacity = 0.74 + Math.sin(t * 0.8) * 0.05;
+  shardGroup.children.forEach((crystal, i) => {
+    if (!crystal.visible) return;
+    crystal.rotation.y += dt * 2.2;
+    crystal.position.y = heightAt(crystal.position.x, crystal.position.z)
+      + 1.6 + Math.sin(t * 2.6 + i) * 0.32;
+    if (Math.hypot(state.player.x - crystal.position.x, state.player.z - crystal.position.z) < 3.4
+      && !state.driving) {
+      state.collectedShards.add(i);
+      state.shards += 1;
+      crystal.visible = false;
+      audio.shardChime();
+      toast(`◆ Ember shard collected — ${state.shards} carried`, 2.2);
+      saveProgress();
+      updateQuestCard();
+    }
+  });
+  for (const lm of LANDMARKS) {
+    if (!state.discovered.has(lm.id)
+      && Math.hypot(state.player.x - lm.x, state.player.z - lm.z) < 58) {
+      state.discovered.add(lm.id);
+      toast(`✦ Discovered ${lm.name} — ${lm.blurb}`, 4.6);
+      saveProgress();
+    }
+  }
+}
+
+function updateSkyAndLight() {
+  const t = state.timeOfDay;
+  const sunAngle = (t - 0.25) * Math.PI * 2;
+  const elevation = Math.sin(sunAngle);
+  const daylight = clamp(elevation * 1.7 + 0.32, 0.04, 1);
+  const dusk = clamp(1 - Math.abs(elevation) * 2.6, 0, 1);
+  const sunDir = new THREE.Vector3(Math.cos(sunAngle), Math.max(elevation, -0.24), 0.42).normalize();
+  sun.position.copy(new THREE.Vector3(state.player.x, 0, state.player.z)).addScaledVector(sunDir, 260);
+  sun.target.position.set(state.player.x, 0, state.player.z);
+  sun.intensity = 0.05 + daylight * 1.55;
+  sun.color.setHSL(0.1, 0.55 * dusk + 0.12, 0.72);
+  hemisphere.intensity = 0.14 + daylight * 0.62;
+  skyUniforms.topColor.value.setHSL(0.58, 0.62, 0.16 + daylight * 0.34);
+  skyUniforms.horizonColor.value.setHSL(0.07 + daylight * 0.05, 0.55 * dusk + 0.22, 0.34 + daylight * 0.42);
+  scene.fog.color.copy(skyUniforms.horizonColor.value);
+  stars.material.opacity = clamp(0.85 - daylight * 1.15, 0, 0.9);
+  buggy.userData.headlamp.intensity = daylight < 0.42 ? 2.4 : 0;
+  return daylight;
+}
+
+function updateCamera(dt) {
+  const p = state.player;
+  if (!dragging && (p.speed > 2 || (state.driving && Math.abs(state.vehicle.speed) > 3))) {
+    state.camYaw = angleLerp(state.camYaw, state.driving ? state.vehicle.yaw : p.yaw, Math.min(1, dt * 1.15));
+  }
+  const focus = new THREE.Vector3(p.x, (state.driving ? buggy.position.y : p.y) + 4.6, p.z);
+  const dist = state.driving ? state.camDist * 1.18 : state.camDist;
+  const camX = focus.x - Math.sin(state.camYaw) * Math.cos(state.camPitch) * dist;
+  const camZ = focus.z - Math.cos(state.camYaw) * Math.cos(state.camPitch) * dist;
+  let camY = focus.y + Math.sin(state.camPitch) * dist;
+  camY = Math.max(camY, heightAt(camX, camZ) + 2.6);
+  camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 7 + 0.25));
+  camera.lookAt(focus.x + Math.sin(state.camYaw) * 9, focus.y + 1.2, focus.z + Math.cos(state.camYaw) * 9);
+}
+
+let hudTimer = 0;
+function updateHud(dt) {
+  hudTimer -= dt;
+  const objective = currentObjective();
+  if (objective) {
+    objectiveMarker.visible = true;
+    objectiveMarker.position.set(
+      objective.x,
+      heightAt(objective.x, objective.z) + 27 + Math.sin(state.elapsed * 2.4) * 1.6,
+      objective.z,
+    );
+    objectiveMarker.rotation.y += dt * 2.4;
+  } else {
+    objectiveMarker.visible = false;
+  }
+  if (hudTimer > 0) return;
+  hudTimer = 0.12;
+  const heading = Math.atan2(Math.sin(state.camYaw), -Math.cos(state.camYaw));
+  drawMinimap($('minimap'), state.player, heading, objective, state.litBeacons);
+  drawCompass($('compass'), heading, objective, state.player);
+  $('stat-place').textContent = nearestPlaceName();
+  $('stamina-bar').style.width = `${Math.round(state.stamina * 100)}%`;
+  const action = nearestInteractable();
+  $('prompt').hidden = !action;
+  if (action) $('prompt').textContent = action.label;
+  if (state.elapsed > state.toastUntil) $('toast').hidden = true;
+  if (state.elapsed > state.dialogueUntil) $('dialogue').hidden = true;
+  updateQuestCard();
+  if (state.mapOpen) {
+    drawFullMap($('fullmap'), state.player, objective, state.litBeacons, state.discovered);
+  }
+}
+
+// Screenshot poses: real renders of this same game, framed so each frame
+// proves the brief — character, route, landmarks, task, map, vehicle.
+function applyScreenshotPose() {
+  const shot = new URLSearchParams(window.location.hash.slice(1)).get('shot');
+  if (!shot) return;
+  state.litBeacons = new Set(['b-village', 'b-tree']);
+  state.shards = 6;
+  state.discovered = new Set(LANDMARKS.map((l) => l.id));
+  applyBeaconVisuals();
+  if (shot === 'cover') {
+    Object.assign(state.player, { x: -108, z: 96, yaw: 1.72 });
+    Object.assign(state.vehicle, { x: -94, z: 103, yaw: 1.62 });
+    state.camYaw = 1.72; state.camPitch = 0.26; state.camDist = 25;
+    state.timeOfDay = 0.34;
+  } else if (shot === 'drive') {
+    Object.assign(state.player, { x: 150, z: 120, yaw: 1.62 });
+    Object.assign(state.vehicle, { x: 150, z: 120, yaw: 1.62, speed: 24 });
+    state.driving = true;
+    state.camYaw = 1.62; state.camPitch = 0.27; state.camDist = 27;
+    state.timeOfDay = 0.4;
+    state.activeContract = CONTRACTS[1];
+    state.contractDeadline = 150;
+    state.objectiveMode = 'contract';
+  } else if (shot === 'map') {
+    Object.assign(state.player, { x: -108, z: 96, yaw: 1.72 });
+    Object.assign(state.vehicle, { x: -94, z: 103, yaw: 1.62 });
+    state.camYaw = 1.72; state.camPitch = 0.26; state.camDist = 25;
+    state.timeOfDay = 0.34;
+    state.mapOpen = true;
+    $('map-overlay').hidden = false;
+  } else if (shot === 'dusk') {
+    Object.assign(state.player, { x: 278, z: 144, yaw: 1.18 });
+    Object.assign(state.vehicle, { x: 265, z: 136, yaw: 1.1 });
+    state.litBeacons = new Set(['b-village', 'b-tree', 'b-harbor', 'b-arch']);
+    applyBeaconVisuals();
+    state.camYaw = 1.18; state.camPitch = 0.24; state.camDist = 28;
+    state.timeOfDay = 0.762;
+  }
+  state.player.y = heightAt(state.player.x, state.player.z);
+  updateVehicle(0.016);
+  updateQuestCard();
+}
+applyScreenshotPose();
+updateQuestCard();
+if (!window.location.hash.includes('shot=')) {
+  toast('Relight the seven beacons — follow the gold route ◆', 5);
+}
+
+window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };
+
+const clock = new THREE.Clock();
+function stepGame(dt) {
+  state.elapsed += dt;
+  state.timeOfDay = (state.timeOfDay + dt / 420) % 1;
+  if (!state.driving) updatePlayer(dt);
+  updateVehicle(dt);
+  updateWorldLife(dt);
+  const daylight = updateSkyAndLight();
+  updateCamera(dt);
+  updateHud(dt);
+  audio.update(dt, state.driving, state.vehicle.speed, daylight);
+  renderer.render(scene, camera);
+}
+function animate() {
+  requestAnimationFrame(animate);
+  stepGame(Math.min(clock.getDelta(), 0.05));
+}
+if (window.location.hash.includes('shot=')) {
+  // Maker screenshot pose: settle the scene, then hold one real render.
+  for (let i = 0; i < 10; i++) stepGame(1 / 30);
+} else {
+  animate();
+}
