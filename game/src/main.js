@@ -5,7 +5,7 @@ import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
   STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
   SEASONS, SEASON_SHRINES, SEASON_WHEEL, TRAIN_STOPS, ROAD_LOOP, SKY_BELLS,
-  COMET_CRATERS,
+  COMET_CRATERS, RACE_BUOYS,
   shardPositions, LAKE,
 } from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
@@ -720,6 +720,93 @@ function craterCoolSeconds(crater) {
   return 18 + ((index * 23 + Math.floor(state.elapsed)) % 72);
 }
 
+// Emberfleet regatta: flagship with striped sail plus five fleet boats
+// circling Glassmere, and twelve red race buoys with flags.
+function makeSailboat(sailColor, scale) {
+  const boat = new THREE.Group();
+  const hull = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 1.2, 11, 8),
+    new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.8 }),
+  );
+  hull.rotation.z = Math.PI / 2;
+  hull.scale.z = 0.62;
+  hull.position.y = 1.1;
+  hull.castShadow = true;
+  boat.add(hull);
+  const mast = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.36, 15, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 }),
+  );
+  mast.position.y = 8.4;
+  boat.add(mast);
+  const sail = new THREE.Mesh(
+    new THREE.ConeGeometry(5.4, 12.5, 4),
+    new THREE.MeshStandardMaterial({ color: sailColor, roughness: 0.65 }),
+  );
+  sail.scale.z = 0.16;
+  sail.position.set(-0.6, 8.8, 0);
+  sail.castShadow = true;
+  boat.add(sail);
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 1.2),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b, side: THREE.DoubleSide }),
+  );
+  flag.position.set(1.9, 15.6, 0);
+  flag.name = 'fleet-flag';
+  boat.add(flag);
+  boat.scale.setScalar(scale);
+  return boat;
+}
+const flagship = makeSailboat(0xd94f3d, 1.35);
+flagship.name = 'emberfleet-flagship';
+scene.add(flagship);
+const fleetBoats = [];
+[0xf5efe2, 0x2e7f9e, 0xffc94d, 0x51a06b, 0xe07a3d].forEach((color, i) => {
+  const boat = makeSailboat(color, 0.95);
+  boat.name = 'fleet-boat-' + i;
+  scene.add(boat);
+  fleetBoats.push(boat);
+});
+
+const buoyLamps = new Map();
+for (const buoy of RACE_BUOYS) {
+  const group = new THREE.Group();
+  group.name = 'race-buoy-' + buoy.id;
+  const float = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.2, 2.8, 2.6, 12),
+    new THREE.MeshStandardMaterial({ color: 0xe0513d, roughness: 0.6 }),
+  );
+  float.position.y = 1.2;
+  group.add(float);
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 7, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 }),
+  );
+  pole.position.y = 5.4;
+  group.add(pole);
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(1.05, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+  );
+  lamp.position.y = 9.2;
+  group.add(lamp);
+  buoyLamps.set(buoy.id, lamp);
+  group.position.set(buoy.x, 1.1, buoy.z);
+  scene.add(group);
+}
+
+function fleetPosition(t, offset = 0) {
+  const a = (t + offset) * Math.PI * 2;
+  return {
+    x: 225 + Math.cos(a) * 105,
+    z: 205 + Math.sin(a) * 72,
+    yaw: -a,
+  };
+}
+function windSecondsLeft() {
+  return 45 - (Math.floor(state.elapsed) % 45);
+}
+
 function trainPosition(t) {
   const pts = ROAD_LOOP;
   const total = pts.length;
@@ -781,7 +868,7 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'comet',
+  objectiveMode: 'fleet',
   beaconCursor: 0,
   rescued: new Set(),
   carrying: null,
@@ -799,6 +886,9 @@ const state = {
   whaleT: 0.3,
   claimedCraters: new Set(),
   cometT: 0.42,
+  roundedBuoys: new Set(),
+  sailing: false,
+  fleetT: 0.2,
   balloon: { x: -46, z: 78, y: 0, vy: 0, yaw: 1.2 },
   flying: false,
   stamina: 1,
@@ -846,6 +936,12 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.objectiveMode === 'fleet' && !state.carrying) {
+    const next = RACE_BUOYS.find((b) => !state.roundedBuoys.has(b.id));
+    if (next) {
+      return { x: next.x, z: next.z, name: next.name, kind: 'buoy', buoy: next };
+    }
+  }
   if (state.objectiveMode === 'comet' && !state.carrying) {
     const hot = COMET_CRATERS.filter((c) => !state.claimedCraters.has(c.id));
     if (hot.length) {
@@ -975,7 +1071,9 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.objectiveMode === 'comet') {
+  if (state.objectiveMode === 'fleet') {
+    state.objectiveMode = 'comet';
+  } else if (state.objectiveMode === 'comet') {
     state.objectiveMode = 'whale';
   } else if (state.objectiveMode === 'whale') {
     state.objectiveMode = 'train';
@@ -1011,6 +1109,18 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  const flagshipNow = fleetPosition(state.fleetT);
+  if (state.sailing) {
+    for (const buoy of RACE_BUOYS) {
+      if (!state.roundedBuoys.has(buoy.id) && dist(buoy.x, buoy.z) < 30) {
+        return { kind: 'buoy', buoy, label: `E — round the ${buoy.name}` };
+      }
+    }
+    return { kind: 'exit-boat', label: 'E — step ashore from the flagship' };
+  }
+  if (dist(flagshipNow.x, flagshipNow.z) < 26) {
+    return { kind: 'enter-boat', label: 'E — sail the Emberfleet flagship' };
+  }
   for (const crater of COMET_CRATERS) {
     if (!state.claimedCraters.has(crater.id) && dist(crater.x, crater.z) < 11) {
       return {
@@ -1254,8 +1364,25 @@ function interact() {
       ? '☄ All twelve star-shards claimed — the comet leaves rich'
       : `☄ Star-shard claimed at ${action.crater.name} — ${state.claimedCraters.size}/12 craters · +3 ◆`, 5);
     saveProgress();
+  } else if (action.kind === 'enter-boat') {
+    state.sailing = true;
+    toast('⛵ Emberfleet flagship — round twelve buoys before the wind shifts', 4);
+  } else if (action.kind === 'exit-boat') {
+    state.sailing = false;
+    state.player.y = heightAt(state.player.x, state.player.z);
+    toast('Ashore — the fleet sails on without you', 3);
+  } else if (action.kind === 'buoy') {
+    state.roundedBuoys.add(action.buoy.id);
+    const lamp = buoyLamps.get(action.buoy.id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.roundedBuoys.size >= RACE_BUOYS.length
+      ? '⛵ All twelve buoys rounded — Emberfleet champion'
+      : `⛵ ${action.buoy.name} rounded — ${state.roundedBuoys.size}/12 buoys · +2 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of Cometfall', action.person.userData.line);
+    showDialogue('Villager of Emberfleet', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -1267,6 +1394,12 @@ function updateQuestCard() {
     $('quest-title').textContent = 'Tidebound valley safe ✦';
     $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
     $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'buoy') {
+    $('quest-title').textContent = `Round the ${objective.buoy.name}`;
+    $('quest-detail').textContent =
+      `Wind shifts in ${windSecondsLeft()}s · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · sail the flagship or watch the fleet leave`;
+    $('quest-progress').textContent =
+      `⛵ ${state.roundedBuoys.size}/12 buoys · 6 sailboats · Tab: comet task`;
   } else if (objective && objective.kind === 'crater') {
     $('quest-title').textContent = `Claim the shard at ${objective.crater.name}`;
     $('quest-detail').textContent =
@@ -1337,9 +1470,9 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `☄ ${state.claimedCraters.size}/12 craters · 🐋 ${state.rungBells.size}/12 bells`;
+    `⛵ ${state.roundedBuoys.size}/12 buoys · ☄ ${state.claimedCraters.size}/12 craters`;
   $('stat-shards').textContent =
-    `🚂 ${state.servedStops.size}/12 stops · 🍂 ${state.wokenShrines.size}/12 shrines · ◆ ${state.shards}`;
+    `🐋 ${state.rungBells.size}/12 bells · 🚂 ${state.servedStops.size}/12 stops · ◆ ${state.shards}`;
 }
 
 function nearestPlaceName() {
@@ -1552,6 +1685,22 @@ function updateWorldLife(dt) {
       column.rotation.y += dt * 0.7;
     }
   });
+  state.fleetT = (state.fleetT + dt / 200) % 1;
+  const flagshipPos = fleetPosition(state.fleetT);
+  flagship.position.set(flagshipPos.x, 1.1 + Math.sin(t * 1.6) * 0.35, flagshipPos.z);
+  flagship.rotation.y = flagshipPos.yaw + Math.PI / 2;
+  flagship.rotation.z = Math.sin(t * 1.2) * 0.06;
+  fleetBoats.forEach((boat, i) => {
+    const pos = fleetPosition(state.fleetT, (i + 1) * 0.055);
+    boat.position.set(pos.x, 1.1 + Math.sin(t * 1.5 + i) * 0.35, pos.z);
+    boat.rotation.y = pos.yaw + Math.PI / 2;
+    boat.rotation.z = Math.sin(t * 1.1 + i) * 0.07;
+  });
+  if (state.sailing) {
+    state.player.x = flagshipPos.x;
+    state.player.z = flagshipPos.z;
+    state.player.y = 4.2;
+  }
   state.cometT = (state.cometT + dt / 180) % 1;
   const cometNow = cometPosition(state.cometT);
   cometGroup.position.set(cometNow.x, cometNow.y, cometNow.z);
@@ -1757,16 +1906,22 @@ function applyScreenshotPose() {
     if (shard) shard.material.color.setHex(0x51e07a);
   }
   state.cometT = 0.48;
+  state.roundedBuoys = new Set(['buoy-1', 'buoy-2', 'buoy-3', 'buoy-4']);
+  for (const id of state.roundedBuoys) {
+    const lamp = buoyLamps.get(id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+  }
+  state.fleetT = 0.62;
   state.shards = 6;
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    // Cometfall frame: smoking crater and star-shard in front of Wren and
-    // buggy, comet tail overhead, village and lake beyond.
-    Object.assign(state.player, { x: -88, z: 134, yaw: 1.2 });
-    Object.assign(state.vehicle, { x: -74, z: 146, yaw: 1.3 });
+    // Emberfleet frame: regatta sails on Glassmere in front of Wren and
+    // buggy, race buoy, harbor and beacon beyond.
+    Object.assign(state.player, { x: 102, z: 130, yaw: 1.35 });
+    Object.assign(state.vehicle, { x: 88, z: 144, yaw: 1.4 });
     state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
-    state.camYaw = 1.2; state.camPitch = 0.18; state.camDist = 38;
+    state.camYaw = 1.35; state.camPitch = 0.22; state.camDist = 36;
     state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: 150, z: 120, yaw: 1.62 });
@@ -1799,7 +1954,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('☄ Chase the comet — claim twelve star-shards before they cool', 5);
+  toast('⛵ Sail the regatta — round twelve buoys before the wind shifts', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };

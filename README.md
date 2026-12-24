@@ -4,13 +4,13 @@
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
-**Cometfall** — a complete open-world game in the browser. A comet
-crosses the valley and sheds 12 star-shards into smoking craters:
-claim each before it cools. A sky whale migrates over 12 sky bells,
-one ember train loops 12 stops, the Seasonwheel turns 4 seasons over
-12 shrines, 8 thermals lift mail to 10 rooftops, the tide strands 12
-villagers, a storm crosses 6 shutters and 16 sheep, seven beacons
-wait, and deliveries run.
+**Emberfleet** — a complete open-world game in the browser. Sail the
+regatta flagship through 12 race buoys before the wind shifts, while
+a comet sheds 12 star-shards into cooling craters, a sky whale
+migrates over 12 sky bells, one ember train loops 12 stops, the
+Seasonwheel turns 4 seasons over 12 shrines, 8 thermals lift mail to
+10 rooftops, the tide strands 12 villagers, a storm crosses 6
+shutters and 16 sheep, seven beacons wait, and deliveries run.
 You are Wren the lamplighter, crossing one connected valley.
 Nine named landmarks (Ternwick Village, Gullhaven Harbor, Barrow Keep, the
 Listening Tree, Salt Arch, Mothlight Windmill, Cinder Falls, the Old Ferry

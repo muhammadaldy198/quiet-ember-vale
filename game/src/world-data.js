@@ -241,6 +241,25 @@ export const COMET_CRATERS = [
   { id: 'cr-dune', name: 'East Dune crater', x: 172, z: -146 },
 ];
 
+// Emberfleet class: a regatta fleet sails Glassmere and the harbor
+// reach, and the wind is the arena. Twelve race buoys ring the water;
+// sail the flagship through each gate before the wind shifts and the
+// fleet leaves you becalmed.
+export const RACE_BUOYS = [
+  { id: 'buoy-1', name: 'Glassmere start buoy', x: 150, z: 150 },
+  { id: 'buoy-2', name: 'Causeway buoy', x: 128, z: 190 },
+  { id: 'buoy-3', name: 'South Glassmere buoy', x: 190, z: 262 },
+  { id: 'buoy-4', name: 'Ferry reach buoy', x: 130, z: 278 },
+  { id: 'buoy-5', name: 'East Glassmere buoy', x: 300, z: 238 },
+  { id: 'buoy-6', name: 'Harbor mouth buoy', x: 318, z: 168 },
+  { id: 'buoy-7', name: 'Gullhaven buoy', x: 292, z: 112 },
+  { id: 'buoy-8', name: 'North Glassmere buoy', x: 238, z: 132 },
+  { id: 'buoy-9', name: 'Marsh buoy', x: 62, z: 272 },
+  { id: 'buoy-10', name: 'West Glassmere buoy', x: 118, z: 222 },
+  { id: 'buoy-11', name: 'Beacon buoy', x: 262, z: 196 },
+  { id: 'buoy-12', name: 'Finish buoy', x: 176, z: 168 },
+];
+
 export function sheepPositions() {
   const rand = seededRandom(20261225);
   const out = [];
