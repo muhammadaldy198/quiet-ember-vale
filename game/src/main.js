@@ -5,7 +5,7 @@ import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
   STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
   SEASONS, SEASON_SHRINES, SEASON_WHEEL, TRAIN_STOPS, ROAD_LOOP, SKY_BELLS,
-  COMET_CRATERS, RACE_BUOYS,
+  COMET_CRATERS, RACE_BUOYS, KITE_GATES, SHELL_SHRINES,
   shardPositions, LAKE,
 } from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
@@ -807,6 +807,161 @@ function windSecondsLeft() {
   return 45 - (Math.floor(state.elapsed) % 45);
 }
 
+// Festival kites: diamond kites with ribbon tails anchored over each
+// landmark, plus gold gate rings the lead kite must thread.
+const kiteGroup = new THREE.Group();
+kiteGroup.name = 'festival-kites';
+const kiteFigures = [];
+{
+  const colors = [0xd94f3d, 0xffc94d, 0x2e7f9e, 0x51a06b, 0xe07a3d, 0x9e5fc9];
+  KITE_GATES.forEach((gate, i) => {
+    const kite = new THREE.Group();
+    kite.name = 'festival-kite-' + gate.id;
+    const diamond = new THREE.Mesh(
+      new THREE.ConeGeometry(6.5, 15, 4),
+      new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.6 }),
+    );
+    diamond.scale.z = 0.18;
+    diamond.castShadow = true;
+    kite.add(diamond);
+    const cross = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 15.5, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 }),
+    );
+    kite.add(cross);
+    for (let r = 0; r < 5; r++) {
+      const ribbon = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 1),
+        new THREE.MeshBasicMaterial({
+          color: colors[(i + r) % colors.length], side: THREE.DoubleSide,
+        }),
+      );
+      ribbon.position.set(Math.sin(r * 1.4) * 1.6, -8.5 - r * 2.1, 0);
+      ribbon.rotation.z = Math.sin(r * 1.4) * 0.5;
+      kite.add(ribbon);
+    }
+    kite.scale.setScalar(1.5);
+    kite.position.set(gate.x, heightAt(gate.x, gate.z) + 30, gate.z);
+    kite.userData = { gate, phase: i * 0.9 };
+    kiteGroup.add(kite);
+    kiteFigures.push(kite);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(8.5, 0.6, 10, 44),
+      new THREE.MeshBasicMaterial({ color: 0xffc94d }),
+    );
+    ring.name = 'kite-gate-ring-' + gate.id;
+    ring.position.set(gate.x, heightAt(gate.x, gate.z) + 20, gate.z);
+    kiteGroup.add(ring);
+  });
+}
+scene.add(kiteGroup);
+const leadKite = kiteFigures[0];
+
+// Turtle Isle: a giant turtle with a shrine village on her shell,
+// swimming Glassmere; twelve shell shrine stones ring the water.
+const turtleGroup = new THREE.Group();
+turtleGroup.name = 'turtle-isle';
+{
+  const shell = new THREE.Mesh(
+    new THREE.SphereGeometry(17, 26, 16),
+    new THREE.MeshStandardMaterial({ color: 0x4d7c4f, roughness: 0.75 }),
+  );
+  shell.scale.set(1.45, 0.52, 1.1);
+  shell.position.y = 3.5;
+  shell.castShadow = true;
+  turtleGroup.add(shell);
+  for (let i = 0; i < 7; i++) {
+    const plate = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.4 - Math.abs(i - 3), 4.8 - Math.abs(i - 3), 1.1, 6),
+      new THREE.MeshStandardMaterial({ color: 0x6fae62, roughness: 0.8 }),
+    );
+    plate.position.set((i - 3) * 6.2, 11.4 - Math.abs(i - 3) * 1.15, 0);
+    turtleGroup.add(plate);
+  }
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(5.2, 20, 14),
+    new THREE.MeshStandardMaterial({ color: 0x7fb069, roughness: 0.7 }),
+  );
+  head.scale.set(1.35, 0.85, 0.9);
+  head.position.set(29, 4.5, 0);
+  head.name = 'turtle-head';
+  turtleGroup.add(head);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.8, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0x14202c }),
+    );
+    eye.position.set(34.5, 6.2, side * 3.4);
+    turtleGroup.add(eye);
+    for (const fx of [14, -14]) {
+      const flipper = new THREE.Mesh(
+        new THREE.ConeGeometry(4.2, 13, 4),
+        new THREE.MeshStandardMaterial({ color: 0x5d9463, roughness: 0.75 }),
+      );
+      flipper.scale.z = 0.32;
+      flipper.rotation.x = side * 1.25;
+      flipper.position.set(fx, 0.5, side * 17);
+      flipper.name = 'turtle-flipper';
+      turtleGroup.add(flipper);
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    const hut = new THREE.Mesh(
+      new THREE.BoxGeometry(4.6, 3.6, 4.2),
+      new THREE.MeshStandardMaterial({
+        color: [0xf5efe2, 0xffc94d, 0xe07a3d][i], roughness: 0.8,
+      }),
+    );
+    hut.position.set(-8 + i * 8, 13.6, (i % 2 ? 5 : -5));
+    turtleGroup.add(hut);
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(3.9, 2.6, 4),
+      new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.8 }),
+    );
+    roof.rotation.y = Math.PI / 4;
+    roof.position.set(-8 + i * 8, 16.6, (i % 2 ? 5 : -5));
+    turtleGroup.add(roof);
+  }
+  const lantern = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+  );
+  lantern.position.set(18, 15.5, 0);
+  turtleGroup.add(lantern);
+}
+scene.add(turtleGroup);
+
+const shellLamps = new Map();
+for (const shrine of SHELL_SHRINES) {
+  const group = new THREE.Group();
+  group.name = 'shell-shrine-' + shrine.id;
+  const stone = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 3.4, 6.5, 8),
+    new THREE.MeshStandardMaterial({ color: 0x7fb069, roughness: 0.85 }),
+  );
+  stone.position.y = 3.2;
+  group.add(stone);
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(1.15, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+  );
+  lamp.position.y = 7.6;
+  group.add(lamp);
+  shellLamps.set(shrine.id, lamp);
+  group.position.set(shrine.x, 1.1, shrine.z);
+  scene.add(group);
+}
+
+function turtlePosition(t) {
+  const a = t * Math.PI * 2;
+  return {
+    x: 225 + Math.cos(a) * 88,
+    z: 205 + Math.sin(a) * 58,
+    yaw: -a,
+    surfaced: Math.sin(a * 2) > -0.35,
+  };
+}
+
 function trainPosition(t) {
   const pts = ROAD_LOOP;
   const total = pts.length;
@@ -868,7 +1023,7 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'fleet',
+  objectiveMode: 'turtle',
   beaconCursor: 0,
   rescued: new Set(),
   carrying: null,
@@ -889,6 +1044,11 @@ const state = {
   roundedBuoys: new Set(),
   sailing: false,
   fleetT: 0.2,
+  threadedGates: new Set(),
+  kiteFlying: false,
+  wokenShells: new Set(),
+  ridingTurtle: false,
+  turtleT: 0.62,
   balloon: { x: -46, z: 78, y: 0, vy: 0, yaw: 1.2 },
   flying: false,
   stamina: 1,
@@ -936,6 +1096,18 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.objectiveMode === 'turtle' && !state.carrying) {
+    const next = SHELL_SHRINES.find((s) => !state.wokenShells.has(s.id));
+    if (next) {
+      return { x: next.x, z: next.z, name: next.name, kind: 'shell', shrine: next };
+    }
+  }
+  if (state.objectiveMode === 'kite' && !state.carrying) {
+    const next = KITE_GATES.find((g) => !state.threadedGates.has(g.id));
+    if (next) {
+      return { x: next.x, z: next.z, name: next.name, kind: 'kite', gate: next };
+    }
+  }
   if (state.objectiveMode === 'fleet' && !state.carrying) {
     const next = RACE_BUOYS.find((b) => !state.roundedBuoys.has(b.id));
     if (next) {
@@ -1071,7 +1243,11 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.objectiveMode === 'fleet') {
+  if (state.objectiveMode === 'turtle') {
+    state.objectiveMode = 'kite';
+  } else if (state.objectiveMode === 'kite') {
+    state.objectiveMode = 'fleet';
+  } else if (state.objectiveMode === 'fleet') {
     state.objectiveMode = 'comet';
   } else if (state.objectiveMode === 'comet') {
     state.objectiveMode = 'whale';
@@ -1109,6 +1285,29 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  const turtleNow = turtlePosition(state.turtleT);
+  if (state.ridingTurtle) {
+    for (const shrine of SHELL_SHRINES) {
+      if (!state.wokenShells.has(shrine.id) && dist(shrine.x, shrine.z) < 34) {
+        return { kind: 'shell', shrine, label: `E — wake the ${shrine.name}` };
+      }
+    }
+    return { kind: 'exit-turtle', label: 'E — step off Turtle Isle' };
+  }
+  if (dist(turtleNow.x, turtleNow.z) < 36) {
+    return { kind: 'enter-turtle', label: 'E — ride Turtle Isle' };
+  }
+  if (state.kiteFlying) {
+    for (const gate of KITE_GATES) {
+      if (!state.threadedGates.has(gate.id) && dist(gate.x, gate.z) < 34) {
+        return { kind: 'kite', gate, label: `E — thread the ${gate.name}` };
+      }
+    }
+    return { kind: 'exit-kite', label: 'E — reel the lead kite down' };
+  }
+  if (dist(KITE_GATES[0].x, KITE_GATES[0].z) < 30) {
+    return { kind: 'enter-kite', label: 'E — fly the lead festival kite' };
+  }
   const flagshipNow = fleetPosition(state.fleetT);
   if (state.sailing) {
     for (const buoy of RACE_BUOYS) {
@@ -1381,8 +1580,42 @@ function interact() {
       ? '⛵ All twelve buoys rounded — Emberfleet champion'
       : `⛵ ${action.buoy.name} rounded — ${state.roundedBuoys.size}/12 buoys · +2 ◆`, 5);
     saveProgress();
+  } else if (action.kind === 'enter-kite') {
+    state.kiteFlying = true;
+    toast('🪁 Lead kite up — thread twelve gates before the wind veers', 4);
+  } else if (action.kind === 'exit-kite') {
+    state.kiteFlying = false;
+    state.player.y = heightAt(state.player.x, state.player.z);
+    toast('Kite reeled down — the festival waits for wind', 3);
+  } else if (action.kind === 'kite') {
+    state.threadedGates.add(action.gate.id);
+    const ring = kiteGroup.getObjectByName('kite-gate-ring-' + action.gate.id);
+    if (ring) ring.material.color.setHex(0x51e07a);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.threadedGates.size >= KITE_GATES.length
+      ? '🪁 All twelve kite gates threaded — festival complete'
+      : `🪁 ${action.gate.name} threaded — ${state.threadedGates.size}/12 gates · +2 ◆`, 5);
+    saveProgress();
+  } else if (action.kind === 'enter-turtle') {
+    state.ridingTurtle = true;
+    toast('🐢 Riding Turtle Isle — wake twelve shell shrines as she surfaces', 4);
+  } else if (action.kind === 'exit-turtle') {
+    state.ridingTurtle = false;
+    state.player.y = heightAt(state.player.x, state.player.z);
+    toast('Off the turtle — she breathes and the route closes', 3);
+  } else if (action.kind === 'shell') {
+    state.wokenShells.add(action.shrine.id);
+    const lamp = shellLamps.get(action.shrine.id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.wokenShells.size >= SHELL_SHRINES.length
+      ? '🐢 All twelve shell shrines awake — Turtle Isle sings'
+      : `🐢 ${action.shrine.name} awake — ${state.wokenShells.size}/12 shrines · +2 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of Emberfleet', action.person.userData.line);
+    showDialogue('Villager of Turtle Isle', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -1394,6 +1627,19 @@ function updateQuestCard() {
     $('quest-title').textContent = 'Tidebound valley safe ✦';
     $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
     $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'shell') {
+    const turtle = turtlePosition(state.turtleT);
+    $('quest-title').textContent = `Wake the ${objective.shrine.name}`;
+    $('quest-detail').textContent =
+      `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · turtle ${Math.round(Math.hypot(p.x - turtle.x, p.z - turtle.z))} m away · ${turtle.surfaced ? 'she surfaces' : 'she dives, route closing'}`;
+    $('quest-progress').textContent =
+      `🐢 ${state.wokenShells.size}/12 shell shrines · 1 turtle isle · Tab: kite task`;
+  } else if (objective && objective.kind === 'kite') {
+    $('quest-title').textContent = `Thread the ${objective.gate.name}`;
+    $('quest-detail').textContent =
+      `Wind veers in ${60 - (Math.floor(state.elapsed) % 60)}s · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · slack string drops the festival`;
+    $('quest-progress').textContent =
+      `🪁 ${state.threadedGates.size}/12 kite gates · 12 festival kites · Tab: fleet task`;
   } else if (objective && objective.kind === 'buoy') {
     $('quest-title').textContent = `Round the ${objective.buoy.name}`;
     $('quest-detail').textContent =
@@ -1470,9 +1716,9 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `⛵ ${state.roundedBuoys.size}/12 buoys · ☄ ${state.claimedCraters.size}/12 craters`;
+    `🐢 ${state.wokenShells.size}/12 shrines · 🪁 ${state.threadedGates.size}/12 gates`;
   $('stat-shards').textContent =
-    `🐋 ${state.rungBells.size}/12 bells · 🚂 ${state.servedStops.size}/12 stops · ◆ ${state.shards}`;
+    `⛵ ${state.roundedBuoys.size}/12 buoys · ☄ ${state.claimedCraters.size}/12 craters · ◆ ${state.shards}`;
 }
 
 function nearestPlaceName() {
@@ -1685,6 +1931,37 @@ function updateWorldLife(dt) {
       column.rotation.y += dt * 0.7;
     }
   });
+  state.turtleT = (state.turtleT + dt / 260) % 1;
+  const turtlePos = turtlePosition(state.turtleT);
+  turtleGroup.position.set(
+    turtlePos.x,
+    (turtlePos.surfaced ? 0.6 : -2.4) + Math.sin(t * 0.9) * 0.5,
+    turtlePos.z,
+  );
+  turtleGroup.rotation.y = turtlePos.yaw + Math.PI / 2;
+  turtleGroup.rotation.z = Math.sin(t * 0.7) * 0.035;
+  const turtleHead = turtleGroup.getObjectByName('turtle-head');
+  if (turtleHead) turtleHead.position.y = 4.5 + Math.sin(t * 1.1) * 0.8;
+  if (state.ridingTurtle) {
+    state.player.x = turtlePos.x;
+    state.player.z = turtlePos.z;
+    state.player.y = 13.5;
+  }
+  for (const kite of kiteFigures) {
+    const gate = kite.userData.gate;
+    kite.position.x = gate.x + Math.sin(t * 0.6 + kite.userData.phase) * 7;
+    kite.position.z = gate.z + Math.cos(t * 0.5 + kite.userData.phase) * 7;
+    kite.position.y = heightAt(gate.x, gate.z) + 30
+      + Math.sin(t * 0.9 + kite.userData.phase) * 3.5;
+    kite.rotation.z = Math.sin(t * 0.8 + kite.userData.phase) * 0.28;
+    kite.rotation.y = Math.sin(t * 0.4 + kite.userData.phase) * 0.6;
+  }
+  if (state.kiteFlying) {
+    state.player.y = heightAt(state.player.x, state.player.z) + 26;
+    leadKite.position.x = state.player.x + Math.sin(t * 0.7) * 9;
+    leadKite.position.z = state.player.z + Math.cos(t * 0.6) * 9;
+    leadKite.position.y = state.player.y + 16;
+  }
   state.fleetT = (state.fleetT + dt / 200) % 1;
   const flagshipPos = fleetPosition(state.fleetT);
   flagship.position.set(flagshipPos.x, 1.1 + Math.sin(t * 1.6) * 0.35, flagshipPos.z);
@@ -1912,12 +2189,23 @@ function applyScreenshotPose() {
     if (lamp) lamp.material.color.setHex(0x51e07a);
   }
   state.fleetT = 0.62;
+  state.wokenShells = new Set(['shell-1', 'shell-2', 'shell-3', 'shell-4']);
+  for (const id of state.wokenShells) {
+    const lamp = shellLamps.get(id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+  }
+  state.turtleT = 0.62;
+  state.threadedGates = new Set(['kite-village', 'kite-tree', 'kite-keep', 'kite-falls']);
+  for (const id of state.threadedGates) {
+    const ring = kiteGroup.getObjectByName('kite-gate-ring-' + id);
+    if (ring) ring.material.color.setHex(0x51e07a);
+  }
   state.shards = 6;
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    // Emberfleet frame: regatta sails on Glassmere in front of Wren and
-    // buggy, race buoy, harbor and beacon beyond.
+    // Turtle Isle frame: giant turtle with shrine village on her shell,
+    // Wren and buggy on shore, sails and harbor beyond.
     Object.assign(state.player, { x: 102, z: 130, yaw: 1.35 });
     Object.assign(state.vehicle, { x: 88, z: 144, yaw: 1.4 });
     state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
@@ -1954,7 +2242,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('⛵ Sail the regatta — round twelve buoys before the wind shifts', 5);
+  toast('🐢 Ride Turtle Isle — wake twelve shell shrines as she surfaces', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };

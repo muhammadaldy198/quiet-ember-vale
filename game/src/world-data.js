@@ -260,6 +260,44 @@ export const RACE_BUOYS = [
   { id: 'buoy-12', name: 'Finish buoy', x: 176, z: 168 },
 ];
 
+// Kitefest class: twelve giant festival kites anchor over the valley
+// and their strings draw the route in the sky. Fly the lead kite
+// through twelve kite gates; the wind veers every minute and a slack
+// string drops the festival to the rooftops.
+export const KITE_GATES = [
+  { id: 'kite-village', name: 'Ternwick kite gate', x: -30, z: 95 },
+  { id: 'kite-harbor', name: 'Gullhaven kite gate', x: 285, z: 130 },
+  { id: 'kite-keep', name: 'Barrow kite gate', x: -275, z: -250 },
+  { id: 'kite-tree', name: 'Listening kite gate', x: -150, z: -40 },
+  { id: 'kite-arch', name: 'Salt Arch kite gate', x: 330, z: -95 },
+  { id: 'kite-mill', name: 'Mothlight kite gate', x: 105, z: -275 },
+  { id: 'kite-falls', name: 'Cinder kite gate', x: -345, z: 235 },
+  { id: 'kite-ferry', name: 'Old Ferry kite gate', x: 120, z: 285 },
+  { id: 'kite-lake', name: 'Glassmere kite gate', x: 225, z: 205 },
+  { id: 'kite-causeway', name: 'Causeway kite gate', x: 128, z: 168 },
+  { id: 'kite-marsh', name: 'South Marsh kite gate', x: 42, z: 288 },
+  { id: 'kite-dune', name: 'East Dune kite gate', x: 196, z: -168 },
+];
+
+// Turtle Isle class: a giant turtle carries a shrine village on her
+// shell and swims Glassmere in a slow circle. Twelve shell shrines
+// wake only while she surfaces near them; dive with her and the route
+// closes until she breathes again.
+export const SHELL_SHRINES = [
+  { id: 'shell-1', name: 'First shell shrine', x: 150, z: 150 },
+  { id: 'shell-2', name: 'Causeway shell shrine', x: 128, z: 190 },
+  { id: 'shell-3', name: 'South shell shrine', x: 190, z: 262 },
+  { id: 'shell-4', name: 'Ferry shell shrine', x: 130, z: 278 },
+  { id: 'shell-5', name: 'East shell shrine', x: 300, z: 238 },
+  { id: 'shell-6', name: 'Harbor shell shrine', x: 318, z: 168 },
+  { id: 'shell-7', name: 'Gullhaven shell shrine', x: 292, z: 112 },
+  { id: 'shell-8', name: 'North shell shrine', x: 238, z: 132 },
+  { id: 'shell-9', name: 'Marsh shell shrine', x: 62, z: 272 },
+  { id: 'shell-10', name: 'West shell shrine', x: 118, z: 222 },
+  { id: 'shell-11', name: 'Beacon shell shrine', x: 262, z: 196 },
+  { id: 'shell-12', name: 'Heart shell shrine', x: 176, z: 168 },
+];
+
 export function sheepPositions() {
   const rand = seededRandom(20261225);
   const out = [];
