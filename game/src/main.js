@@ -5,7 +5,7 @@ import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
   STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
   SEASONS, SEASON_SHRINES, SEASON_WHEEL, TRAIN_STOPS, ROAD_LOOP, SKY_BELLS,
-  COMET_CRATERS, RACE_BUOYS, KITE_GATES, SHELL_SHRINES,
+  COMET_CRATERS, RACE_BUOYS, KITE_GATES, SHELL_SHRINES, AURORA_GATES,
   shardPositions, LAKE,
 } from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
@@ -962,6 +962,107 @@ function turtlePosition(t) {
   };
 }
 
+// Aurora Stag: giant stag with glowing branching antlers walking the
+// valley; twelve aurora gate rings of green-violet light.
+const stagGroup = new THREE.Group();
+stagGroup.name = 'aurora-stag';
+{
+  const coat = new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.85 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), coat);
+  body.scale.set(1.7, 0.95, 0.85);
+  body.position.y = 13;
+  body.castShadow = true;
+  stagGroup.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 11, 12), coat);
+  neck.rotation.z = -0.55;
+  neck.position.set(14.5, 18.5, 0);
+  stagGroup.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(4.2, 20, 14), coat);
+  head.scale.set(1.45, 0.85, 0.8);
+  head.position.set(19.5, 23.5, 0);
+  head.name = 'stag-head';
+  stagGroup.add(head);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.65, 12, 8),
+      new THREE.MeshBasicMaterial({ color: 0x14202c }),
+    );
+    eye.position.set(23.5, 24.6, side * 2.6);
+    stagGroup.add(eye);
+    for (let branch = 0; branch < 4; branch++) {
+      const antler = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.7, 13 - branch * 1.8, 8),
+        new THREE.MeshBasicMaterial({
+          color: branch % 2 ? 0x9e5fc9 : 0x51e0a5,
+          transparent: true, opacity: 0.92,
+        }),
+      );
+      antler.position.set(
+        17.5 - branch * 1.7,
+        31 + branch * 2.4,
+        side * (3 + branch * 2.3),
+      );
+      antler.rotation.x = side * (0.5 + branch * 0.22);
+      antler.rotation.z = 0.35 + branch * 0.18;
+      antler.name = 'aurora-antler';
+      stagGroup.add(antler);
+    }
+    for (const lx of [10, -10]) {
+      const leg = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 0.8, 13, 10), coat,
+      );
+      leg.position.set(lx, 6.5, side * 4.6);
+      leg.name = 'stag-leg';
+      stagGroup.add(leg);
+    }
+  }
+  const saddle = new THREE.Mesh(
+    new THREE.BoxGeometry(7, 1.4, 6.4),
+    new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.8 }),
+  );
+  saddle.position.set(1, 21.6, 0);
+  stagGroup.add(saddle);
+  const bell = new THREE.Mesh(
+    new THREE.SphereGeometry(1.4, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+  );
+  bell.position.set(16.5, 19, 0);
+  stagGroup.add(bell);
+}
+scene.add(stagGroup);
+
+const auroraRings = new Map();
+for (const gate of AURORA_GATES) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(9.5, 0.7, 10, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0x51e0a5, transparent: true, opacity: 0.9,
+    }),
+  );
+  ring.name = 'aurora-gate-' + gate.id;
+  ring.position.set(gate.x, heightAt(gate.x, gate.z) + 24, gate.z);
+  scene.add(ring);
+  auroraRings.set(gate.id, ring);
+  const pillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.2, 3.4, 24, 12, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0x9e5fc9, transparent: true, opacity: 0.16,
+      side: THREE.DoubleSide, depthWrite: false,
+    }),
+  );
+  pillar.position.set(gate.x, heightAt(gate.x, gate.z) + 12, gate.z);
+  scene.add(pillar);
+}
+
+function stagPosition(t) {
+  const a = t * Math.PI * 2;
+  return {
+    x: Math.cos(a) * 240,
+    z: Math.sin(a) * 220,
+    yaw: -a,
+  };
+}
+
 function trainPosition(t) {
   const pts = ROAD_LOOP;
   const total = pts.length;
@@ -1023,7 +1124,7 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'turtle',
+  objectiveMode: 'stag',
   beaconCursor: 0,
   rescued: new Set(),
   carrying: null,
@@ -1049,6 +1150,9 @@ const state = {
   wokenShells: new Set(),
   ridingTurtle: false,
   turtleT: 0.62,
+  litAurora: new Set(),
+  ridingStag: false,
+  stagT: 0.08,
   balloon: { x: -46, z: 78, y: 0, vy: 0, yaw: 1.2 },
   flying: false,
   stamina: 1,
@@ -1096,6 +1200,12 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.objectiveMode === 'stag' && !state.carrying) {
+    const next = AURORA_GATES.find((g) => !state.litAurora.has(g.id));
+    if (next) {
+      return { x: next.x, z: next.z, name: next.name, kind: 'aurora', gate: next };
+    }
+  }
   if (state.objectiveMode === 'turtle' && !state.carrying) {
     const next = SHELL_SHRINES.find((s) => !state.wokenShells.has(s.id));
     if (next) {
@@ -1243,7 +1353,9 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.objectiveMode === 'turtle') {
+  if (state.objectiveMode === 'stag') {
+    state.objectiveMode = 'turtle';
+  } else if (state.objectiveMode === 'turtle') {
     state.objectiveMode = 'kite';
   } else if (state.objectiveMode === 'kite') {
     state.objectiveMode = 'fleet';
@@ -1285,6 +1397,18 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  const stagNow = stagPosition(state.stagT);
+  if (state.ridingStag) {
+    for (const gate of AURORA_GATES) {
+      if (!state.litAurora.has(gate.id) && dist(gate.x, gate.z) < 36) {
+        return { kind: 'aurora', gate, label: `E — light the ${gate.name}` };
+      }
+    }
+    return { kind: 'exit-stag', label: 'E — step down from the Aurora Stag' };
+  }
+  if (dist(stagNow.x, stagNow.z) < 38) {
+    return { kind: 'enter-stag', label: 'E — ride the Aurora Stag' };
+  }
   const turtleNow = turtlePosition(state.turtleT);
   if (state.ridingTurtle) {
     for (const shrine of SHELL_SHRINES) {
@@ -1614,8 +1738,25 @@ function interact() {
       ? '🐢 All twelve shell shrines awake — Turtle Isle sings'
       : `🐢 ${action.shrine.name} awake — ${state.wokenShells.size}/12 shrines · +2 ◆`, 5);
     saveProgress();
+  } else if (action.kind === 'enter-stag') {
+    state.ridingStag = true;
+    toast('🦌 Riding the Aurora Stag — light twelve gates before dawn', 4);
+  } else if (action.kind === 'exit-stag') {
+    state.ridingStag = false;
+    state.player.y = heightAt(state.player.x, state.player.z);
+    toast('Down from the stag — dawn takes the light', 3);
+  } else if (action.kind === 'aurora') {
+    state.litAurora.add(action.gate.id);
+    const ring = auroraRings.get(action.gate.id);
+    if (ring) ring.material.color.setHex(0xffc94d);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.litAurora.size >= AURORA_GATES.length
+      ? '🦌 All twelve aurora gates lit — the valley glows'
+      : `🦌 ${action.gate.name} lit — ${state.litAurora.size}/12 gates · +2 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of Turtle Isle', action.person.userData.line);
+    showDialogue('Villager of Aurora Stag', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -1627,6 +1768,13 @@ function updateQuestCard() {
     $('quest-title').textContent = 'Tidebound valley safe ✦';
     $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
     $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'aurora') {
+    const stag = stagPosition(state.stagT);
+    $('quest-title').textContent = `Light the ${objective.gate.name}`;
+    $('quest-detail').textContent =
+      `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · stag ${Math.round(Math.hypot(p.x - stag.x, p.z - stag.z))} m away · dawn takes the light`;
+    $('quest-progress').textContent =
+      `🦌 ${state.litAurora.size}/12 aurora gates · 1 aurora stag · Tab: turtle task`;
   } else if (objective && objective.kind === 'shell') {
     const turtle = turtlePosition(state.turtleT);
     $('quest-title').textContent = `Wake the ${objective.shrine.name}`;
@@ -1716,9 +1864,9 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `🐢 ${state.wokenShells.size}/12 shrines · 🪁 ${state.threadedGates.size}/12 gates`;
+    `🦌 ${state.litAurora.size}/12 aurora · 🐢 ${state.wokenShells.size}/12 shrines`;
   $('stat-shards').textContent =
-    `⛵ ${state.roundedBuoys.size}/12 buoys · ☄ ${state.claimedCraters.size}/12 craters · ◆ ${state.shards}`;
+    `🪁 ${state.threadedGates.size}/12 gates · ⛵ ${state.roundedBuoys.size}/12 buoys · ◆ ${state.shards}`;
 }
 
 function nearestPlaceName() {
@@ -1931,6 +2079,28 @@ function updateWorldLife(dt) {
       column.rotation.y += dt * 0.7;
     }
   });
+  state.stagT = (state.stagT + dt / 300) % 1;
+  const stagPos = stagPosition(state.stagT);
+  stagGroup.position.set(
+    stagPos.x,
+    heightAt(stagPos.x, stagPos.z) + Math.abs(Math.sin(t * 2.2)) * 1.6,
+    stagPos.z,
+  );
+  stagGroup.rotation.y = stagPos.yaw + Math.PI / 2;
+  stagGroup.children.forEach((part) => {
+    if (part.name === 'stag-leg') {
+      part.rotation.z = Math.sin(t * 4.4 + part.position.x + part.position.z) * 0.42;
+    }
+    if (part.name === 'aurora-antler') {
+      part.material.opacity = 0.78 + Math.sin(t * 2.6 + part.position.y) * 0.2;
+    }
+  });
+  for (const ring of auroraRings.values()) ring.rotation.y += dt * 0.7;
+  if (state.ridingStag) {
+    state.player.x = stagPos.x;
+    state.player.z = stagPos.z;
+    state.player.y = heightAt(stagPos.x, stagPos.z) + 23;
+  }
   state.turtleT = (state.turtleT + dt / 260) % 1;
   const turtlePos = turtlePosition(state.turtleT);
   turtleGroup.position.set(
@@ -2189,6 +2359,14 @@ function applyScreenshotPose() {
     if (lamp) lamp.material.color.setHex(0x51e07a);
   }
   state.fleetT = 0.62;
+  state.litAurora = new Set([
+    'aurora-village', 'aurora-tree', 'aurora-keep', 'aurora-falls',
+  ]);
+  for (const id of state.litAurora) {
+    const ring = auroraRings.get(id);
+    if (ring) ring.material.color.setHex(0xffc94d);
+  }
+  state.stagT = 0.08;
   state.wokenShells = new Set(['shell-1', 'shell-2', 'shell-3', 'shell-4']);
   for (const id of state.wokenShells) {
     const lamp = shellLamps.get(id);
@@ -2204,8 +2382,8 @@ function applyScreenshotPose() {
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    // Turtle Isle frame: giant turtle with shrine village on her shell,
-    // Wren and buggy on shore, sails and harbor beyond.
+    // Aurora Stag frame: giant stag with aurora antlers by the lake,
+    // turtle, sails, Wren and buggy, harbor beyond.
     Object.assign(state.player, { x: 102, z: 130, yaw: 1.35 });
     Object.assign(state.vehicle, { x: 88, z: 144, yaw: 1.4 });
     state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
@@ -2242,7 +2420,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('🐢 Ride Turtle Isle — wake twelve shell shrines as she surfaces', 5);
+  toast('🦌 Ride the Aurora Stag — light twelve gates before dawn', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };

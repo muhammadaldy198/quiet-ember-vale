@@ -298,6 +298,25 @@ export const SHELL_SHRINES = [
   { id: 'shell-12', name: 'Heart shell shrine', x: 176, z: 168 },
 ];
 
+// Aurora Stag class: a giant stag with aurora antlers walks the valley
+// rim and his light is the arena. Twelve aurora gates ring the
+// landmarks; ride his back through each gate before dawn takes the
+// light and the gates go dark for the day.
+export const AURORA_GATES = [
+  { id: 'aurora-village', name: 'Ternwick aurora gate', x: -30, z: 95 },
+  { id: 'aurora-harbor', name: 'Gullhaven aurora gate', x: 285, z: 130 },
+  { id: 'aurora-keep', name: 'Barrow aurora gate', x: -275, z: -250 },
+  { id: 'aurora-tree', name: 'Listening aurora gate', x: -150, z: -40 },
+  { id: 'aurora-arch', name: 'Salt Arch aurora gate', x: 330, z: -95 },
+  { id: 'aurora-mill', name: 'Mothlight aurora gate', x: 105, z: -275 },
+  { id: 'aurora-falls', name: 'Cinder aurora gate', x: -345, z: 235 },
+  { id: 'aurora-ferry', name: 'Old Ferry aurora gate', x: 120, z: 285 },
+  { id: 'aurora-lake', name: 'Glassmere aurora gate', x: 225, z: 205 },
+  { id: 'aurora-causeway', name: 'Causeway aurora gate', x: 128, z: 168 },
+  { id: 'aurora-marsh', name: 'South Marsh aurora gate', x: 42, z: 288 },
+  { id: 'aurora-dune', name: 'East Dune aurora gate', x: 196, z: -168 },
+];
+
 export function sheepPositions() {
   const rand = seededRandom(20261225);
   const out = [];
