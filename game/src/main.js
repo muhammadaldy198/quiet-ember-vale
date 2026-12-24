@@ -8650,7 +8650,7 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `🌊 ${state.openSluices.size}/3 sluices · ▲ ${state.litBeacons.size}/7 beacons · 9 landmarks`;
+    `🌊 ${state.openSluices.size}/3 sluices · ▲ ${state.litBeacons.size}/7 beacons · 9 landmarks · 24 shards · 3 contracts`;
   $('stat-shards').textContent =
     `🏮 ${state.releasedLanterns.size}/12 lanterns · 🍎 ${state.pickedTrees.size}/12 trees · ◆ ${state.shards}`;
 }
