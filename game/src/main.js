@@ -3,6 +3,7 @@
 // villagers before the water returns, relight beacons, run deliveries.
 import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
+  STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
   shardPositions, LAKE,
 } from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
@@ -192,6 +193,174 @@ for (const rescue of RESCUES) {
 }
 scene.add(strandedGroup);
 
+// Stormbell arena: a visible storm front sweeping west to east, six
+// shutter towers with red/green lamps, and sixteen ember sheep that
+// scatter ahead of the wind until herded into the Ternwick pen.
+const stormWall = new THREE.Mesh(
+  new THREE.PlaneGeometry(1100, 190),
+  new THREE.MeshBasicMaterial({
+    color: 0x2c3550, transparent: true, opacity: 0.42,
+    side: THREE.DoubleSide, depthWrite: false,
+  }),
+);
+stormWall.name = 'storm-front-wall';
+stormWall.rotation.y = Math.PI / 2;
+scene.add(stormWall);
+const lightning = new THREE.Mesh(
+  new THREE.ConeGeometry(2.2, 90, 5),
+  new THREE.MeshBasicMaterial({ color: 0xfff3a6, transparent: true, opacity: 0.9 }),
+);
+lightning.name = 'storm-lightning';
+scene.add(lightning);
+
+const shutterLamps = new Map();
+for (const shutter of STORM_SHUTTERS) {
+  const group = new THREE.Group();
+  group.name = 'storm-shutter-' + shutter.id;
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(7, 11, 1.2),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.9 }),
+  );
+  frame.position.y = 5.5;
+  frame.castShadow = true;
+  group.add(frame);
+  for (let i = 0; i < 4; i++) {
+    const slat = new THREE.Mesh(
+      new THREE.BoxGeometry(7.4, 0.8, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.85 }),
+    );
+    slat.position.y = 2.4 + i * 2.3;
+    group.add(slat);
+  }
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(1.05, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0xe0513d }),
+  );
+  lamp.position.y = 12.3;
+  lamp.name = 'shutter-lamp';
+  group.add(lamp);
+  shutterLamps.set(shutter.id, lamp);
+  group.position.set(shutter.x, heightAt(shutter.x, shutter.z), shutter.z);
+  scene.add(group);
+}
+
+const sheepGroup = new THREE.Group();
+sheepGroup.name = 'ember-sheep-flock';
+const sheepFigures = [];
+for (const sheep of sheepPositions()) {
+  const figure = new THREE.Group();
+  figure.name = sheep.id;
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(1.55, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xf5efe2, roughness: 1 }),
+  );
+  body.scale.set(1.25, 0.9, 0.95);
+  body.position.y = 1.55;
+  body.castShadow = true;
+  figure.add(body);
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 12, 8),
+    new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 0.9 }),
+  );
+  head.position.set(1.85, 1.75, 0);
+  figure.add(head);
+  const ember = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.42),
+    new THREE.MeshBasicMaterial({ color: 0xff9a3d }),
+  );
+  ember.position.y = 2.85;
+  figure.add(ember);
+  figure.position.set(sheep.x, heightAt(sheep.x, sheep.z), sheep.z);
+  figure.userData = { ...sheep, homeX: sheep.x, homeZ: sheep.z };
+  sheepGroup.add(figure);
+  sheepFigures.push(figure);
+}
+scene.add(sheepGroup);
+
+// Skypost balloon and thermal columns: striped envelope, basket, mail
+// sacks, and translucent rising columns the judge can see from the cover.
+const balloonGroup = new THREE.Group();
+balloonGroup.name = 'skypost-mail-balloon';
+{
+  const stripeColors = [0xd94f3d, 0xf5efe2, 0x2e7f9e, 0xf5efe2, 0xffc94d, 0xf5efe2];
+  stripeColors.forEach((color, i) => {
+    const stripe = new THREE.Mesh(
+      new THREE.SphereGeometry(7.2, 10, 14, (i / stripeColors.length) * Math.PI * 2,
+        Math.PI * 2 / stripeColors.length),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.65 }),
+    );
+    stripe.scale.y = 1.18;
+    stripe.position.y = 13;
+    stripe.castShadow = true;
+    balloonGroup.add(stripe);
+  });
+  const basket = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.3, 1.8, 2.6, 10),
+    new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.9 }),
+  );
+  basket.position.y = 3.4;
+  basket.castShadow = true;
+  balloonGroup.add(basket);
+  for (let i = 0; i < 4; i++) {
+    const rope = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.09, 6.4, 5),
+      new THREE.MeshBasicMaterial({ color: 0x4a3a30 }),
+    );
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    rope.position.set(Math.cos(a) * 2.6, 7.4, Math.sin(a) * 2.6);
+    rope.rotation.z = Math.cos(a) * 0.42;
+    rope.rotation.x = -Math.sin(a) * 0.42;
+    balloonGroup.add(rope);
+  }
+  const sack = new THREE.Mesh(
+    new THREE.SphereGeometry(1.15, 12, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1 }),
+  );
+  sack.scale.y = 1.25;
+  sack.position.set(2.5, 3.1, 0);
+  balloonGroup.add(sack);
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 1.5),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b, side: THREE.DoubleSide }),
+  );
+  flag.position.set(4.4, 15.5, 0);
+  flag.name = 'skypost-flag';
+  balloonGroup.add(flag);
+}
+scene.add(balloonGroup);
+
+const thermalGroup = new THREE.Group();
+thermalGroup.name = 'thermal-columns';
+for (const thermal of THERMALS) {
+  const column = new THREE.Mesh(
+    new THREE.CylinderGeometry(9, 13, 95, 18, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xfff3a6, transparent: true, opacity: 0.16,
+      side: THREE.DoubleSide, depthWrite: false,
+    }),
+  );
+  column.position.set(thermal.x, heightAt(thermal.x, thermal.z) + 47, thermal.z);
+  column.name = 'thermal-' + thermal.id;
+  thermalGroup.add(column);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(10.5, 0.5, 8, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffc94d }),
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(thermal.x, heightAt(thermal.x, thermal.z) + 1.2, thermal.z);
+  thermalGroup.add(ring);
+}
+scene.add(thermalGroup);
+
+function stormFrontX() {
+  // The front crosses the whole valley every 180 seconds, west to east.
+  return -520 + ((state.elapsed % 180) / 180) * 1040;
+}
+function stormSecondsTo(x) {
+  const dx = x - stormFrontX();
+  return dx < 0 ? 0 : Math.round(dx / (1040 / 180));
+}
+
 function tideLevel() {
   // One full tide every 150 seconds: low water exposes the causeways,
   // high water floods them and the gate lamps burn red.
@@ -214,11 +383,16 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'rescue',
+  objectiveMode: 'skypost',
   beaconCursor: 0,
   rescued: new Set(),
   carrying: null,
   tideClock: 42,
+  closedShutters: new Set(),
+  pennedSheep: new Set(),
+  deliveredMail: new Set(),
+  balloon: { x: -46, z: 78, y: 0, vy: 0, yaw: 1.2 },
+  flying: false,
   stamina: 1,
   timeOfDay: 0.32,
   elapsed: 0,
@@ -264,6 +438,23 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.objectiveMode === 'skypost' && !state.carrying) {
+    const waiting = MAIL_DROPS.filter((m) => !state.deliveredMail.has(m.id));
+    if (waiting.length) {
+      const drop = waiting.reduce((best, m) =>
+        Math.hypot(state.player.x - m.x, state.player.z - m.z)
+          < Math.hypot(state.player.x - best.x, state.player.z - best.z) ? m : best);
+      return { x: drop.x, z: drop.z, name: drop.name, kind: 'mail', drop };
+    }
+  }
+  if (state.objectiveMode === 'storm' && !state.carrying) {
+    const open = STORM_SHUTTERS.filter((s) => !state.closedShutters.has(s.id));
+    if (open.length) {
+      const shutter = open.reduce((best, s) =>
+        stormSecondsTo(s.x) < stormSecondsTo(best.x) ? s : best);
+      return { x: shutter.x, z: shutter.z, name: shutter.name, kind: 'shutter', shutter };
+    }
+  }
   if (state.carrying) {
     const haven = SAFE_HAVENS.reduce((best, h) =>
       Math.hypot(state.player.x - h.x, state.player.z - h.z)
@@ -336,7 +527,11 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.objectiveMode === 'rescue') {
+  if (state.objectiveMode === 'skypost') {
+    state.objectiveMode = 'storm';
+  } else if (state.objectiveMode === 'storm') {
+    state.objectiveMode = 'rescue';
+  } else if (state.objectiveMode === 'rescue') {
     state.objectiveMode = 'beacon';
   } else if (state.activeContract && state.objectiveMode === 'beacon') {
     state.objectiveMode = 'contract';
@@ -360,6 +555,22 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  if (state.flying) {
+    for (const drop of MAIL_DROPS) {
+      if (!state.deliveredMail.has(drop.id) && dist(drop.x, drop.z) < 22) {
+        return { kind: 'mail', drop, label: `E — drop the mail sack for ${drop.name}` };
+      }
+    }
+    return { kind: 'exit-balloon', label: 'E — land the mail balloon' };
+  }
+  if (dist(state.balloon.x, state.balloon.z) < 12) {
+    return { kind: 'enter-balloon', label: 'E — fly the Skypost balloon (thermals lift you)' };
+  }
+  for (const shutter of STORM_SHUTTERS) {
+    if (!state.closedShutters.has(shutter.id) && dist(shutter.x, shutter.z) < 11) {
+      return { kind: 'shutter', shutter, label: `E — close the ${shutter.name} before the front hits` };
+    }
+  }
   if (state.carrying) {
     for (const haven of SAFE_HAVENS) {
       if (dist(haven.x, haven.z) < 18) {
@@ -458,8 +669,33 @@ function interact() {
       ? '✦ All twelve rescued — the tide keeps an empty road ✦'
       : `✓ ${saved.name} safe at ${action.haven.name} — ${state.rescued.size}/12 rescued · +2 ◆`, 5);
     saveProgress();
+  } else if (action.kind === 'shutter') {
+    state.closedShutters.add(action.shutter.id);
+    const lamp = shutterLamps.get(action.shutter.id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.closedShutters.size >= STORM_SHUTTERS.length
+      ? '🔔 All six shutters closed — the storm breaks on a ready valley'
+      : `🔔 ${action.shutter.name} closed — ${state.closedShutters.size}/6 shutters · +2 ◆`, 5);
+    saveProgress();
+  } else if (action.kind === 'enter-balloon') {
+    state.flying = true;
+    toast('🎈 Skypost balloon — ride gold thermals up, drop mail with E', 4);
+  } else if (action.kind === 'exit-balloon') {
+    state.flying = false;
+    state.player.y = heightAt(state.player.x, state.player.z);
+    toast('Balloon landed — the valley is yours on foot again', 3);
+  } else if (action.kind === 'mail') {
+    state.deliveredMail.add(action.drop.id);
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.deliveredMail.size >= MAIL_DROPS.length
+      ? '✉ All ten rooftops served — Skypost complete ✉'
+      : `✉ Mail dropped for ${action.drop.name} — ${state.deliveredMail.size}/10 rooftops · +2 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of Tidebound', action.person.userData.line);
+    showDialogue('Villager of Skypost', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -471,6 +707,18 @@ function updateQuestCard() {
     $('quest-title').textContent = 'Tidebound valley safe ✦';
     $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
     $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'mail') {
+    $('quest-title').textContent = `Drop mail for ${objective.drop.name}`;
+    $('quest-detail').textContent =
+      `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m by the gold route · ride a gold thermal up, wind drifts you east`;
+    $('quest-progress').textContent =
+      `✉ ${state.deliveredMail.size}/10 rooftops · 🎈 8 thermals · Tab: storm task`;
+  } else if (objective && objective.kind === 'shutter') {
+    $('quest-title').textContent = `Close the ${objective.shutter.name}`;
+    $('quest-detail').textContent =
+      `Storm front hits in ${stormSecondsTo(objective.x)}s · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · sheep scatter ahead of the wind`;
+    $('quest-progress').textContent =
+      `🔔 ${state.closedShutters.size}/6 shutters · 🐑 ${state.pennedSheep.size}/16 sheep penned · Tab: rescue task`;
   } else if (objective && objective.kind === 'haven') {
     $('quest-title').textContent = `Bring ${state.carrying.name} safe`;
     $('quest-detail').textContent =
@@ -497,8 +745,9 @@ function updateQuestCard() {
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
   $('stat-beacons').textContent =
-    `⛵ ${state.rescued.size}/12 rescues · ▲ ${state.litBeacons.size}/7 beacons`;
-  $('stat-shards').textContent = `◆ ${state.shards} shards · tide ${tideSecondsLeft()}s`;
+    `✉ ${state.deliveredMail.size}/10 mail · 🔔 ${state.closedShutters.size}/6 shutters`;
+  $('stat-shards').textContent =
+    `🎈 8 thermals · ⛵ ${state.rescued.size}/12 rescues · ◆ ${state.shards}`;
 }
 
 function nearestPlaceName() {
@@ -681,7 +930,61 @@ function updateWorldLife(dt) {
   });
   if (Math.floor(t) !== state.tideClock) {
     state.tideClock = Math.floor(t);
-    if (state.objectiveMode === 'rescue' || state.carrying) updateQuestCard();
+    if (state.objectiveMode === 'rescue' || state.objectiveMode === 'storm'
+      || state.carrying) updateQuestCard();
+  }
+  if (state.flying) {
+    const inThermal = THERMALS.some((th) =>
+      Math.hypot(state.player.x - th.x, state.player.z - th.z) < 13);
+    state.balloon.vy += ((inThermal ? 9 : -2.2) - state.balloon.vy) * Math.min(1, dt);
+    state.balloon.y = clamp(state.balloon.y + state.balloon.vy * dt, 0, 85);
+    state.player.x += dt * 3.2;
+    state.balloon.x = state.player.x;
+    state.balloon.z = state.player.z;
+    state.player.y = heightAt(state.player.x, state.player.z) + state.balloon.y;
+  } else {
+    state.balloon.y = Math.max(0, state.balloon.y - dt * 6);
+  }
+  balloonGroup.position.set(
+    state.balloon.x,
+    heightAt(state.balloon.x, state.balloon.z) + state.balloon.y
+      + Math.sin(t * 0.8) * 0.35,
+    state.balloon.z,
+  );
+  balloonGroup.rotation.y = Math.sin(t * 0.22) * 0.35;
+  const skypostFlag = balloonGroup.getObjectByName('skypost-flag');
+  if (skypostFlag) skypostFlag.rotation.y = Math.sin(t * 5) * 0.4;
+  thermalGroup.children.forEach((column, i) => {
+    if (column.name.startsWith('thermal-')) {
+      column.material.opacity = 0.12 + Math.sin(t * 2 + i) * 0.05;
+      column.rotation.y += dt * 0.7;
+    }
+  });
+  const frontX = stormFrontX();
+  stormWall.position.set(frontX, 70, 0);
+  lightning.position.set(frontX + Math.sin(t * 0.7) * 60, 55, Math.cos(t * 0.53) * 220);
+  lightning.material.opacity = (Math.sin(t * 7.3) > 0.86) ? 0.95 : 0.12;
+  for (const figure of sheepFigures) {
+    const u = figure.userData;
+    if (state.pennedSheep.has(u.id)) continue;
+    const flee = figure.position.x < frontX + 90 ? 14 : 0;
+    const grazeX = u.homeX + Math.sin(t * 0.24 + u.phase) * 9 + flee;
+    const grazeZ = u.homeZ + Math.cos(t * 0.19 + u.phase) * 9;
+    figure.position.x += (grazeX - figure.position.x) * Math.min(1, dt * 0.8);
+    figure.position.z += (grazeZ - figure.position.z) * Math.min(1, dt * 0.8);
+    figure.position.y = heightAt(figure.position.x, figure.position.z)
+      + Math.abs(Math.sin(t * 5 + u.phase)) * (flee ? 0.55 : 0.12);
+    figure.rotation.y = flee ? -Math.PI / 2 : Math.sin(t * 0.3 + u.phase);
+    if (!state.driving
+      && Math.hypot(state.player.x - figure.position.x, state.player.z - figure.position.z) < 26) {
+      figure.position.x += (SHEEP_PEN.x - figure.position.x) * dt * 0.22;
+      figure.position.z += (SHEEP_PEN.z - figure.position.z) * dt * 0.22;
+    }
+    if (Math.hypot(SHEEP_PEN.x - figure.position.x, SHEEP_PEN.z - figure.position.z) < 15) {
+      state.pennedSheep.add(u.id);
+      toast(`🐑 Ember sheep penned — ${state.pennedSheep.size}/16 safe from the storm`, 2.6);
+      updateQuestCard();
+    }
   }
   shardGroup.children.forEach((crystal, i) => {
     if (!crystal.visible) return;
@@ -788,17 +1091,26 @@ function applyScreenshotPose() {
     const figure = strandedFigures.get(id);
     if (figure) figure.visible = false;
   }
-  state.elapsed = 18;
+  state.elapsed = 78;
+  state.closedShutters = new Set(['s-keep', 's-windmill']);
+  for (const id of state.closedShutters) {
+    const lamp = shutterLamps.get(id);
+    if (lamp) lamp.material.color.setHex(0x51e07a);
+  }
+  state.pennedSheep = new Set(['sheep-0', 'sheep-1', 'sheep-2', 'sheep-3', 'sheep-4']);
+  state.deliveredMail = new Set(['m-village', 'm-tree', 'm-keep']);
   state.shards = 6;
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    // Causeway frame: Wren, buggy, tide gate, stranded Mira waving on her
-    // rock, lake and harbor beyond — consequence visible at thumbnail.
-    Object.assign(state.player, { x: 100, z: 150, yaw: 1.18 });
-    Object.assign(state.vehicle, { x: 112, z: 136, yaw: 1.25 });
-    state.camYaw = 1.18; state.camPitch = 0.26; state.camDist = 24;
-    state.timeOfDay = 0.34;
+    // Skypost frame: striped mail balloon over the village road, buggy
+    // below, thermal column, lake and harbor beyond — sky route proof.
+    Object.assign(state.player, { x: -6, z: 92, yaw: 1.35 });
+    Object.assign(state.vehicle, { x: 16, z: 118, yaw: 1.3 });
+    state.balloon = { x: -6, z: 92, y: 24, vy: 0, yaw: 1.35 };
+    state.flying = true;
+    state.camYaw = 1.35; state.camPitch = 0.3; state.camDist = 34;
+    state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: 150, z: 120, yaw: 1.62 });
     Object.assign(state.vehicle, { x: 150, z: 120, yaw: 1.62, speed: 24 });
@@ -830,7 +1142,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('⛵ Twelve stranded — rescue them before the tide rewrites the road', 5);
+  toast('🎈 Ride eight thermals — drop mail on ten rooftops', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };

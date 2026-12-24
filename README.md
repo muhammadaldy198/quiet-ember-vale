@@ -4,9 +4,10 @@
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
-**Tidebound** — a complete open-world game in the browser. The tide
-rewrites the road: rescue 12 stranded villagers through 5 tide gates
-before the water returns, relight seven beacons, and run deliveries.
+**Skypost** — a complete open-world game in the browser. Ride 8 gold
+thermals in a striped mail balloon and drop mail on 10 rooftops, while
+the tide rewrites the road (12 rescues, 5 tide gates), a storm crosses
+the valley (6 shutters, 16 sheep), seven beacons wait, and deliveries run.
 You are Wren the lamplighter, crossing one connected valley.
 Nine named landmarks (Ternwick Village, Gullhaven Harbor, Barrow Keep, the
 Listening Tree, Salt Arch, Mothlight Windmill, Cinder Falls, the Old Ferry

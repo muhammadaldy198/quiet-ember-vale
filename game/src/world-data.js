@@ -114,3 +114,59 @@ export const SAFE_HAVENS = [
   { id: 'village', name: 'Ternwick Village', x: -30, z: 95 },
   { id: 'harbor', name: 'Gullhaven Harbor', x: 285, z: 130 },
 ];
+
+// Stormbell class: a storm front sweeps the valley and the arena itself
+// moves. Six named storm shutters must be closed before the front hits
+// each landmark, and sixteen ember sheep scatter ahead of the wind.
+export const STORM_SHUTTERS = [
+  { id: 's-village', name: 'Ternwick shutter', x: -18, z: 84 },
+  { id: 's-harbor', name: 'Gullhaven shutter', x: 296, z: 118 },
+  { id: 's-keep', name: 'Barrow Keep shutter', x: -262, z: -238 },
+  { id: 's-windmill', name: 'Mothlight shutter', x: 116, z: -264 },
+  { id: 's-arch', name: 'Salt Arch shutter', x: 338, z: -84 },
+  { id: 's-ferry', name: 'Old Ferry shutter', x: 128, z: 276 },
+];
+
+export const SHEEP_PEN = { name: 'Ternwick sheep pen', x: -52, z: 128 };
+
+// Skypost class: eight thermal columns lift a mail balloon over the
+// valley; ten named rooftops wait for drops that only the sky route
+// reaches in time. Wind drift is the consequence: miss the thermal and
+// the valley carries you past the roof.
+export const THERMALS = [
+  { id: 't-village', name: 'Ternwick thermal', x: -30, z: 60 },
+  { id: 't-lake', name: 'Glassmere thermal', x: 190, z: 170 },
+  { id: 't-harbor', name: 'Gullhaven thermal', x: 300, z: 90 },
+  { id: 't-keep', name: 'Barrow thermal', x: -250, z: -220 },
+  { id: 't-tree', name: 'Listening thermal', x: -140, z: -70 },
+  { id: 't-arch', name: 'Salt Arch thermal', x: 320, z: -120 },
+  { id: 't-mill', name: 'Mothlight thermal', x: 90, z: -250 },
+  { id: 't-falls', name: 'Cinder thermal', x: -320, z: 210 },
+];
+
+export const MAIL_DROPS = [
+  { id: 'm-mira', name: 'Mira at the causeway', x: 128, z: 168 },
+  { id: 'm-harbor', name: 'Gullhaven harbormaster', x: 285, z: 130 },
+  { id: 'm-keep', name: 'Barrow Keep warden', x: -275, z: -250 },
+  { id: 'm-miller', name: 'Mothlight miller', x: 105, z: -275 },
+  { id: 'm-arch', name: 'Salt Arch keeper', x: 330, z: -95 },
+  { id: 'm-falls', name: 'Cinder Falls hermit', x: -345, z: 235 },
+  { id: 'm-ferry', name: 'Old Ferry ferryman', x: 120, z: 285 },
+  { id: 'm-village', name: 'Ternwick mayor', x: -30, z: 95 },
+  { id: 'm-tree', name: 'Listening Tree gardener', x: -150, z: -40 },
+  { id: 'm-lake', name: 'Glassmere fisher', x: 225, z: 205 },
+];
+
+export function sheepPositions() {
+  const rand = seededRandom(20261225);
+  const out = [];
+  for (let i = 0; i < 16; i++) {
+    out.push({
+      id: 'sheep-' + i,
+      x: -70 + rand() * 130,
+      z: 40 + rand() * 130,
+      phase: rand() * Math.PI * 2,
+    });
+  }
+  return out;
+}
