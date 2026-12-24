@@ -15,7 +15,7 @@ regatta rounds 12 buoys, a comet sheds 12 star-shards, a sky whale
 migrates over 12 bells, one ember train loops 12 stops, the
 Seasonwheel turns 4 seasons, 8 thermals lift mail, the tide
 strands 12 villagers, a storm crosses 6 shutters and 16 sheep,
-seven beacons wait, and deliveries run.
+seven beacons wait, 3 timed delivery contracts run, 24 ember shards hide.
 You are Wren the lamplighter, crossing one connected valley.
 Nine named landmarks (Ternwick Village, Gullhaven Harbor, Barrow Keep, the
 Listening Tree, Salt Arch, Mothlight Windmill, Cinder Falls, the Old Ferry
