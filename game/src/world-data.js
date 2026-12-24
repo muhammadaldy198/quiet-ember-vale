@@ -81,3 +81,36 @@ export function shardPositions() {
   }
   return out;
 }
+
+// Tidebound rescue class: twelve named villagers stranded where the tide
+// rewrites the road. Each rescue is a person, a place, and a deadline:
+// carry them to Ternwick or Gullhaven before the water takes the causeway.
+export const RESCUES = [
+  { id: 'r-mira', name: 'Mira the net-mender', x: 128, z: 168, place: 'Glassmere causeway' },
+  { id: 'r-tobin', name: 'Tobin the ferryman', x: 168, z: 252, place: 'Old Ferry rocks' },
+  { id: 'r-sella', name: 'Sella the salt-carrier', x: 318, z: -42, place: 'Salt Arch flats' },
+  { id: 'r-piotr', name: 'Piotr the miller', x: 82, z: -238, place: 'Mothlight race' },
+  { id: 'r-ana', name: 'Ana the beekeeper', x: -178, z: -18, place: 'Listening Tree hollow' },
+  { id: 'r-joss', name: 'Joss the shepherd', x: -238, z: -208, place: 'Barrow Keep ditch' },
+  { id: 'r-lin', name: 'Lin the cartographer', x: -318, z: 198, place: 'Cinder Falls ledge' },
+  { id: 'r-omar', name: 'Omar the cooper', x: 262, z: 96, place: 'Gullhaven breakwater' },
+  { id: 'r-ines', name: 'Ines the lamplighter', x: -58, z: 42, place: 'Ternwick ford' },
+  { id: 'r-bram', name: 'Bram the goatherd', x: -292, z: 96, place: 'west scree' },
+  { id: 'r-yuki', name: 'Yuki the kite-maker', x: 196, z: -168, place: 'east dune' },
+  { id: 'r-noor', name: 'Noor the archivist', x: 42, z: 288, place: 'south marsh boardwalk' },
+];
+
+// Five tide gates: paired posts whose lamps read the water. Green means
+// the causeway holds, red means the tide is taking the road back.
+export const TIDE_GATES = [
+  { id: 'g-causeway', name: 'Causeway Gate', x: 118, z: 158 },
+  { id: 'g-ferry', name: 'Ferry Gate', x: 132, z: 272 },
+  { id: 'g-harbor', name: 'Harbor Gate', x: 272, z: 112 },
+  { id: 'g-ford', name: 'Ternwick Ford Gate', x: -66, z: 52 },
+  { id: 'g-marsh', name: 'Marsh Gate', x: 54, z: 276 },
+];
+
+export const SAFE_HAVENS = [
+  { id: 'village', name: 'Ternwick Village', x: -30, z: 95 },
+  { id: 'harbor', name: 'Gullhaven Harbor', x: 285, z: 130 },
+];

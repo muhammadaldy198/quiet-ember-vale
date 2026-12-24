@@ -1,6 +1,10 @@
-// Embervale main loop: crossing one connected valley on foot, by buggy
-// and by swimming, relighting seven beacons and running delivery routes.
-import { LANDMARKS, BEACONS, CONTRACTS, shardPositions, LAKE } from './world-data.js';
+// Tidebound main loop: the tide rewrites the road. Cross one connected
+// valley on foot, by buggy and by swimming, rescue twelve stranded
+// villagers before the water returns, relight beacons, run deliveries.
+import {
+  LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
+  shardPositions, LAKE,
+} from './world-data.js';
 import { heightAt, isWater, onRoad, buildTerrain, buildWater, buildRouteMarkers } from './terrain.js';
 import { buildAllBuildings } from './buildings.js';
 import {
@@ -113,6 +117,91 @@ const objectiveMarker = new THREE.Mesh(
 objectiveMarker.name = 'golden-objective-marker';
 scene.add(objectiveMarker);
 
+// Tide gates and stranded villagers: the arena consequence made visible.
+// Gate lamps turn red as the tide returns; stranded villagers wave from
+// rocks and causeways until carried to a safe haven.
+const tideGateLamps = [];
+for (const gate of TIDE_GATES) {
+  const group = new THREE.Group();
+  group.name = 'tide-gate-' + gate.id;
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 0.9 });
+  for (const side of [-4.2, 4.2]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 8.5, 8), postMat);
+    post.position.set(side, 4.25, 0);
+    post.castShadow = true;
+    group.add(post);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.7, 0.7), postMat);
+  beam.position.y = 8.2;
+  group.add(beam);
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.85, 14, 10),
+    new THREE.MeshBasicMaterial({ color: 0x51e07a }),
+  );
+  lamp.position.y = 7.1;
+  lamp.name = 'tide-gate-lamp';
+  group.add(lamp);
+  tideGateLamps.push(lamp);
+  group.position.set(gate.x, heightAt(gate.x, gate.z), gate.z);
+  group.rotation.y = Math.atan2(gate.x - LAKE.x, gate.z - LAKE.z);
+  scene.add(group);
+}
+const strandedGroup = new THREE.Group();
+strandedGroup.name = 'stranded-villagers';
+const strandedFigures = new Map();
+for (const rescue of RESCUES) {
+  const figure = new THREE.Group();
+  figure.name = 'stranded-' + rescue.id;
+  const rock = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(2.6, 0),
+    new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 1 }),
+  );
+  rock.scale.y = 0.55;
+  rock.position.y = 0.4;
+  figure.add(rock);
+  const coat = new THREE.Mesh(
+    new THREE.ConeGeometry(1.05, 2.9, 10),
+    new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.8 }),
+  );
+  coat.position.y = 2.6;
+  coat.castShadow = true;
+  figure.add(coat);
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xf2c49b, roughness: 0.7 }),
+  );
+  head.position.y = 4.45;
+  figure.add(head);
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 1.1),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b, side: THREE.DoubleSide }),
+  );
+  flag.position.set(1.5, 5.6, 0);
+  flag.name = 'rescue-flag';
+  figure.add(flag);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(3.6, 0.22, 8, 36),
+    new THREE.MeshBasicMaterial({ color: 0xffdf6b }),
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.35;
+  figure.add(ring);
+  figure.position.set(rescue.x, heightAt(rescue.x, rescue.z), rescue.z);
+  strandedGroup.add(figure);
+  strandedFigures.set(rescue.id, figure);
+}
+scene.add(strandedGroup);
+
+function tideLevel() {
+  // One full tide every 150 seconds: low water exposes the causeways,
+  // high water floods them and the gate lamps burn red.
+  return Math.sin((state.elapsed / 150) * Math.PI * 2 - Math.PI / 2);
+}
+function tideSecondsLeft() {
+  const phase = (state.elapsed % 150) / 150;
+  return Math.max(0, Math.round((phase < 0.5 ? 0.5 - phase : 1.5 - phase) * 150));
+}
+
 const audio = new ValleyAudio();
 const state = {
   player: { x: -108, z: 96, y: 0, vy: 0, yaw: 1.72, speed: 0, grounded: true },
@@ -125,8 +214,11 @@ const state = {
   discovered: new Set(['village']),
   activeContract: null,
   contractDeadline: 0,
-  objectiveMode: 'beacon',
+  objectiveMode: 'rescue',
   beaconCursor: 0,
+  rescued: new Set(),
+  carrying: null,
+  tideClock: 42,
   stamina: 1,
   timeOfDay: 0.32,
   elapsed: 0,
@@ -172,6 +264,21 @@ function applyBeaconVisuals() {
 applyBeaconVisuals();
 
 function currentObjective() {
+  if (state.carrying) {
+    const haven = SAFE_HAVENS.reduce((best, h) =>
+      Math.hypot(state.player.x - h.x, state.player.z - h.z)
+        < Math.hypot(state.player.x - best.x, state.player.z - best.z) ? h : best);
+    return { x: haven.x, z: haven.z, name: haven.name, kind: 'haven', haven };
+  }
+  if (state.objectiveMode === 'rescue') {
+    const waiting = RESCUES.filter((r) => !state.rescued.has(r.id));
+    if (waiting.length) {
+      const rescue = waiting.reduce((best, r) =>
+        Math.hypot(state.player.x - r.x, state.player.z - r.z)
+          < Math.hypot(state.player.x - best.x, state.player.z - best.z) ? r : best);
+      return { x: rescue.x, z: rescue.z, name: rescue.name, kind: 'rescue', rescue };
+    }
+  }
   if (state.objectiveMode === 'contract' && state.activeContract) {
     const target = LANDMARKS.find((l) => l.id === state.activeContract.to);
     return { x: target.x, z: target.z, name: target.name, kind: 'contract' };
@@ -229,11 +336,15 @@ window.addEventListener('resize', () => {
 });
 
 function cycleObjective() {
-  if (state.activeContract && state.objectiveMode === 'beacon') {
-    state.objectiveMode = 'contract';
-  } else {
+  if (state.objectiveMode === 'rescue') {
     state.objectiveMode = 'beacon';
+  } else if (state.activeContract && state.objectiveMode === 'beacon') {
+    state.objectiveMode = 'contract';
+  } else if (state.objectiveMode === 'beacon') {
     state.beaconCursor += 1;
+    if (state.beaconCursor % 3 === 0) state.objectiveMode = 'rescue';
+  } else {
+    state.objectiveMode = 'rescue';
   }
   updateQuestCard();
 }
@@ -249,6 +360,19 @@ function nearestInteractable() {
   const p = state.player;
   const dist = (x, z) => Math.hypot(p.x - x, p.z - z);
   if (state.driving) return { kind: 'exit-vehicle', label: 'E — step out of the buggy' };
+  if (state.carrying) {
+    for (const haven of SAFE_HAVENS) {
+      if (dist(haven.x, haven.z) < 18) {
+        return { kind: 'haven', haven, label: `E — bring ${state.carrying.name} safe to ${haven.name}` };
+      }
+    }
+  } else {
+    for (const rescue of RESCUES) {
+      if (!state.rescued.has(rescue.id) && dist(rescue.x, rescue.z) < 9) {
+        return { kind: 'rescue', rescue, label: `E — rescue ${rescue.name} from ${rescue.place}` };
+      }
+    }
+  }
   for (const b of BEACONS) {
     if (!state.litBeacons.has(b.id) && dist(b.x, b.z) < 10) {
       return state.shards > 0
@@ -318,8 +442,24 @@ function interact() {
     state.activeContract = null;
     state.objectiveMode = 'beacon';
     saveProgress();
+  } else if (action.kind === 'rescue') {
+    state.carrying = action.rescue;
+    const figure = strandedFigures.get(action.rescue.id);
+    if (figure) figure.visible = false;
+    audio.beaconChime();
+    toast(`⛵ ${action.rescue.name} aboard — reach a haven before the tide returns`, 5);
+  } else if (action.kind === 'haven') {
+    const saved = state.carrying;
+    state.rescued.add(saved.id);
+    state.carrying = null;
+    state.shards += 2;
+    audio.contractChime();
+    toast(state.rescued.size >= RESCUES.length
+      ? '✦ All twelve rescued — the tide keeps an empty road ✦'
+      : `✓ ${saved.name} safe at ${action.haven.name} — ${state.rescued.size}/12 rescued · +2 ◆`, 5);
+    saveProgress();
   } else if (action.kind === 'talk') {
-    showDialogue('Villager of Embervale', action.person.userData.line);
+    showDialogue('Villager of Tidebound', action.person.userData.line);
   }
   updateQuestCard();
 }
@@ -327,10 +467,22 @@ function interact() {
 function updateQuestCard() {
   const objective = currentObjective();
   const p = state.player;
-  if (state.finished || state.litBeacons.size >= BEACONS.length) {
-    $('quest-title').textContent = 'Embervale shines again ✦';
-    $('quest-detail').textContent = 'Free-roam the valley: contracts, shards and nine landmarks await.';
-    $('quest-progress').textContent = '▲ 7/7 beacons lit';
+  if (state.rescued.size >= RESCUES.length && state.litBeacons.size >= BEACONS.length) {
+    $('quest-title').textContent = 'Tidebound valley safe ✦';
+    $('quest-detail').textContent = 'Twelve rescued, seven beacons lit: free-roam the nine landmarks.';
+    $('quest-progress').textContent = '⛵ 12/12 rescued · ▲ 7/7 beacons';
+  } else if (objective && objective.kind === 'haven') {
+    $('quest-title').textContent = `Bring ${state.carrying.name} safe`;
+    $('quest-detail').textContent =
+      `${objective.name} · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · tide returns in ${tideSecondsLeft()}s`;
+    $('quest-progress').textContent =
+      `⛵ ${state.rescued.size}/12 rescued · 5 tide gates · Tab: other tasks`;
+  } else if (objective && objective.kind === 'rescue') {
+    $('quest-title').textContent = `Rescue ${objective.rescue.name}`;
+    $('quest-detail').textContent =
+      `Stranded at ${objective.rescue.place} · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · tide returns in ${tideSecondsLeft()}s`;
+    $('quest-progress').textContent =
+      `⛵ ${state.rescued.size}/12 rescued · 5 tide gates · Tab: beacon task`;
   } else if (objective && objective.kind === 'contract') {
     const left = Math.max(0, Math.round(state.contractDeadline - state.elapsed));
     $('quest-title').textContent = state.activeContract.title;
@@ -344,8 +496,9 @@ function updateQuestCard() {
     $('quest-progress').textContent =
       `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
   }
-  $('stat-beacons').textContent = `▲ ${state.litBeacons.size}/7 beacons`;
-  $('stat-shards').textContent = `◆ ${state.shards} ember shards`;
+  $('stat-beacons').textContent =
+    `⛵ ${state.rescued.size}/12 rescues · ▲ ${state.litBeacons.size}/7 beacons`;
+  $('stat-shards').textContent = `◆ ${state.shards} shards · tide ${tideSecondsLeft()}s`;
 }
 
 function nearestPlaceName() {
@@ -515,6 +668,21 @@ function updateWorldLife(dt) {
   }
   motes.rotation.y = t * 0.004;
   water.material.opacity = 0.74 + Math.sin(t * 0.8) * 0.05;
+  const tide = tideLevel();
+  water.position.y = tide * 1.7;
+  for (const lamp of tideGateLamps) {
+    lamp.material.color.setHex(tide > 0.25 ? 0xe0513d : tide > -0.25 ? 0xffc94d : 0x51e07a);
+  }
+  strandedGroup.children.forEach((figure, i) => {
+    if (!figure.visible) return;
+    figure.rotation.y = Math.sin(t * 1.4 + i) * 0.5;
+    const flag = figure.getObjectByName('rescue-flag');
+    if (flag) flag.rotation.y = Math.sin(t * 6 + i * 2) * 0.45;
+  });
+  if (Math.floor(t) !== state.tideClock) {
+    state.tideClock = Math.floor(t);
+    if (state.objectiveMode === 'rescue' || state.carrying) updateQuestCard();
+  }
   shardGroup.children.forEach((crystal, i) => {
     if (!crystal.visible) return;
     crystal.rotation.y += dt * 2.2;
@@ -615,13 +783,21 @@ function applyScreenshotPose() {
   const shot = new URLSearchParams(window.location.hash.slice(1)).get('shot');
   if (!shot) return;
   state.litBeacons = new Set(['b-village', 'b-tree']);
+  state.rescued = new Set(['r-ines', 'r-ana', 'r-bram']);
+  for (const id of state.rescued) {
+    const figure = strandedFigures.get(id);
+    if (figure) figure.visible = false;
+  }
+  state.elapsed = 18;
   state.shards = 6;
   state.discovered = new Set(LANDMARKS.map((l) => l.id));
   applyBeaconVisuals();
   if (shot === 'cover') {
-    Object.assign(state.player, { x: -108, z: 96, yaw: 1.72 });
-    Object.assign(state.vehicle, { x: -94, z: 103, yaw: 1.62 });
-    state.camYaw = 1.72; state.camPitch = 0.26; state.camDist = 25;
+    // Causeway frame: Wren, buggy, tide gate, stranded Mira waving on her
+    // rock, lake and harbor beyond — consequence visible at thumbnail.
+    Object.assign(state.player, { x: 100, z: 150, yaw: 1.18 });
+    Object.assign(state.vehicle, { x: 112, z: 136, yaw: 1.25 });
+    state.camYaw = 1.18; state.camPitch = 0.26; state.camDist = 24;
     state.timeOfDay = 0.34;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: 150, z: 120, yaw: 1.62 });
@@ -633,9 +809,9 @@ function applyScreenshotPose() {
     state.contractDeadline = 150;
     state.objectiveMode = 'contract';
   } else if (shot === 'map') {
-    Object.assign(state.player, { x: -108, z: 96, yaw: 1.72 });
-    Object.assign(state.vehicle, { x: -94, z: 103, yaw: 1.62 });
-    state.camYaw = 1.72; state.camPitch = 0.26; state.camDist = 25;
+    Object.assign(state.player, { x: 92, z: 146, yaw: 1.25 });
+    Object.assign(state.vehicle, { x: 84, z: 156, yaw: 1.3 });
+    state.camYaw = 1.25; state.camPitch = 0.26; state.camDist = 28;
     state.timeOfDay = 0.34;
     state.mapOpen = true;
     $('map-overlay').hidden = false;
@@ -654,7 +830,7 @@ function applyScreenshotPose() {
 applyScreenshotPose();
 updateQuestCard();
 if (!window.location.hash.includes('shot=')) {
-  toast('Relight the seven beacons — follow the gold route ◆', 5);
+  toast('⛵ Twelve stranded — rescue them before the tide rewrites the road', 5);
 }
 
 window.__embervale = { state, interact, toggleMap, currentObjective, heightAt };
