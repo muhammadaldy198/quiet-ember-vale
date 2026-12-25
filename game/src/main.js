@@ -4693,6 +4693,27 @@ for (const sluice of SLUICES) {
     scene.add(rack);
   }
 }
+{
+  // Signposts at both causeway ends: route choice made physical,
+  // Gullhaven by deck when dry, by sail when the lake is raised.
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 0.9 });
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0xd9b878, roughness: 0.85 });
+  for (const [x, yaw] of [[98, 0.5], [352, -0.5]]) {
+    const sign = new THREE.Group();
+    sign.name = 'causeway-signpost';
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 7, 6), postMat);
+    post.position.y = 3.5;
+    sign.add(post);
+    for (const lift of [5.6, 4.4]) {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.9, 0.25), boardMat);
+      board.position.set(1.6, lift, 0);
+      sign.add(board);
+    }
+    sign.position.set(x, CAUSEWAY.deckY, CAUSEWAY.z - CAUSEWAY.halfWidth - 3);
+    sign.rotation.y = yaw;
+    scene.add(sign);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
