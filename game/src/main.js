@@ -4637,6 +4637,19 @@ for (const sluice of SLUICES) {
     scene.add(gauge);
   }
 }
+{
+  // Mooring bollards at the Gullhaven end: when the lake rises again
+  // boats tie up here; dry, they mark the harbour threshold.
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x2e3438, roughness: 0.6 });
+  for (const x of [338, 348, 358]) {
+    for (const side of [-1, 1]) {
+      const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 2.4, 10), ironMat);
+      bollard.name = 'causeway-mooring-bollard';
+      bollard.position.set(x, CAUSEWAY.deckY + 1.2, CAUSEWAY.z + side * (CAUSEWAY.halfWidth + 2.5));
+      scene.add(bollard);
+    }
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
