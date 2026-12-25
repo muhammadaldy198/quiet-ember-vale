@@ -4743,6 +4743,19 @@ for (const sluice of SLUICES) {
     }
   }
 }
+{
+  // Stepping stones across the tide pools: a foot route through the
+  // marsh for anyone who leaves the causeway deck.
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d9299, roughness: 0.95 });
+  for (const [cx, cz] of [[185, 190], [255, 225]]) {
+    for (let i = -2; i <= 2; i += 1) {
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 0.8, 10), stoneMat);
+      stone.name = 'causeway-stepping-stone';
+      stone.position.set(cx + i * 5.5, 0.45, cz + (i % 2) * 2.4);
+      scene.add(stone);
+    }
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
