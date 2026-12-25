@@ -4650,6 +4650,26 @@ for (const sluice of SLUICES) {
     }
   }
 }
+{
+  // Harbour cargo waiting on the dry deck: crates and barrels the
+  // ferry would have carried, now hauled across the causeway instead.
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0xa9743f, roughness: 0.9 });
+  const barrelMat = new THREE.MeshStandardMaterial({ color: 0x6e4a2f, roughness: 0.85 });
+  const spots = [[344, 196, 0], [347, 196, 2.6], [350, 214, 0], [342, 215, 0]];
+  for (const [x, z, lift] of spots) {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 3.2), crateMat);
+    crate.name = 'causeway-harbour-cargo';
+    crate.position.set(x, CAUSEWAY.deckY + 1.3 + lift, z);
+    crate.rotation.y = x * 0.37;
+    scene.add(crate);
+  }
+  for (const [x, z] of [[352, 197], [340, 213]]) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.8, 12), barrelMat);
+    barrel.name = 'causeway-harbour-barrel';
+    barrel.position.set(x, CAUSEWAY.deckY + 1.4, z);
+    scene.add(barrel);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
