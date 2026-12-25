@@ -4782,6 +4782,29 @@ for (const sluice of SLUICES) {
     scene.add(heron);
   }
 }
+{
+  // Harbour anchor monument where the causeway meets Gullhaven:
+  // the crossing's destination marker, dry or flooded.
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x2e3438, roughness: 0.55 });
+  const anchor = new THREE.Group();
+  anchor.name = 'causeway-anchor-monument';
+  const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 9, 8), ironMat);
+  shank.position.y = 4.5;
+  anchor.add(shank);
+  const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5.6, 8), ironMat);
+  crossbar.rotation.z = Math.PI / 2;
+  crossbar.position.y = 7.6;
+  anchor.add(crossbar);
+  for (const side of [-1, 1]) {
+    const fluke = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.4, 8), ironMat);
+    fluke.position.set(side * 2.5, 1.5, 0);
+    fluke.rotation.z = side * 2.25;
+    anchor.add(fluke);
+  }
+  anchor.position.set(364, CAUSEWAY.deckY, CAUSEWAY.z - 13);
+  anchor.rotation.y = 0.7;
+  scene.add(anchor);
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
