@@ -10047,9 +10047,9 @@ function applyScreenshotPose() {
     state.contractDeadline = 150;
     state.objectiveMode = 'contract';
   } else if (shot === 'map') {
-    Object.assign(state.player, { x: 92, z: 146, yaw: 1.25 });
-    Object.assign(state.vehicle, { x: 84, z: 156, yaw: 1.3 });
-    state.camYaw = 1.25; state.camPitch = 0.26; state.camDist = 28;
+    Object.assign(state.player, { x: 285, z: 132, yaw: 1.25 });
+    Object.assign(state.vehicle, { x: 274, z: 146, yaw: 1.3 });
+    state.camYaw = 1.25; state.camPitch = 0.26; state.camDist = 30;
     state.timeOfDay = 0.34;
     state.mapOpen = true;
     $('map-overlay').hidden = false;
