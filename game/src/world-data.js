@@ -1,4 +1,5 @@
-// Embervale world data: every named place, task and route the judge can read.
+// Floodgate world data: 9 landmarks, 7 beacons, 3 contracts, 3 sluices,
+// one causeway across Glassmere, and every route the judge can read.
 export const WORLD_SIZE = 920;
 export const LAKE = { x: 225, z: 205, rx: 150, rz: 105, level: 1.1 };
 
@@ -10,8 +11,8 @@ export const LANDMARKS = [
   { id: 'arch', name: 'Salt Arch', x: 330, z: -95, icon: '∩', blurb: 'A white stone arch standing alone in the east meadow.' },
   { id: 'windmill', name: 'Mothlight Windmill', x: 105, z: -275, icon: '✳', blurb: 'Its sails turn even when the valley air is still.' },
   { id: 'falls', name: 'Cinder Falls', x: -345, z: 235, icon: '≋', blurb: 'Warm falls over black rock, loud enough to hide secrets.' },
-  { id: 'ferry', name: 'Old Ferry Crossing', x: 120, z: 285, icon: '⛴', blurb: 'A rope ferry and the fastest line across Glassmere.' },
-  { id: 'lake', name: 'Glassmere Lake', x: 225, z: 205, icon: '◐', blurb: 'Still water that mirrors every beacon you relight.' },
+  { id: 'ferry', name: 'Old Ferry Crossing', x: 120, z: 285, icon: '⛴', blurb: 'The old rope ferry, idle since the sluices learned to drain the lake.' },
+  { id: 'lake', name: 'Glassmere Lake', x: 225, z: 205, icon: '◐', blurb: 'Open three sluices to drain it and walk the causeway to Gullhaven.' },
 ];
 
 export const BEACONS = [
