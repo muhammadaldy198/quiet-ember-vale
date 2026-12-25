@@ -18,14 +18,16 @@ are fast, meadows are slow, the lake can be swum, and a brass buggy waits
 by the village road — every route to a beacon is a real choice, drawn as a
 gold dashed line on the minimap and the full map (M).
 
-Systems: 7 beacon relights that change the night skyline, 24 ember shards,
-3 timed delivery contracts, villagers to talk to, deer that flee, birds,
-drifting clouds, a day/night cycle, procedural wind/birdsong/engine audio,
-stamina, swimming, discovery toasts and saved progress. No network
+Systems: 3 sluice gates that drain or refill the lake, a causeway route
+drawn on minimap and full map, 7 beacon relights that change the night
+skyline, 24 ember shards, 3 timed delivery contracts, villagers to talk
+to, deer that flee, birds, drifting clouds, a day/night cycle,
+procedural wind/birdsong/engine/sluice audio, stamina, swimming,
+discovery toasts and saved progress including sluice state. No network
 requests; everything runs from static files under `game/`.
 
-Controls: WASD walk, Shift run, Space jump, E talk / drive / relight,
-mouse drag look, wheel zoom, M map, Tab next task.
+Controls: WASD walk, Shift run, Space jump, E sluice / talk / drive /
+relight, mouse drag look, wheel zoom, M map, Tab next task.
 
 ## Run it
 
