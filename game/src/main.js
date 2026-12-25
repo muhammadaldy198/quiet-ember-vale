@@ -4670,6 +4670,29 @@ for (const sluice of SLUICES) {
     scene.add(barrel);
   }
 }
+{
+  // Net-drying racks on the exposed lakebed: fisherfolk reclaim the
+  // drained shore while the causeway carries the road traffic.
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x5a4230, roughness: 0.9 });
+  const netMat = new THREE.MeshStandardMaterial({
+    color: 0x7fae9b, roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.75,
+  });
+  for (const [x, z, yaw] of [[168, 176, 0.4], [238, 238, -0.7], [300, 182, 1.1]]) {
+    const rack = new THREE.Group();
+    rack.name = 'causeway-net-rack';
+    for (const side of [-4, 4]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 6.4, 6), poleMat);
+      pole.position.set(side, 3.2, 0);
+      rack.add(pole);
+    }
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(8, 4.2), netMat);
+    net.position.y = 3.8;
+    rack.add(net);
+    rack.position.set(x, 0, z);
+    rack.rotation.y = yaw;
+    scene.add(rack);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
