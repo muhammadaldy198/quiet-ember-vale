@@ -4617,6 +4617,26 @@ for (const sluice of SLUICES) {
     scene.add(boat);
   }
 }
+{
+  // Water gauges beside the causeway: red-white depth bands prove how
+  // far Glassmere fell, readable from the deck in both lake states.
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.8 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.8 });
+  for (const x of [120, 175, 225, 275, 330]) {
+    const gauge = new THREE.Group();
+    gauge.name = 'causeway-water-gauge';
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 9, 8), poleMat);
+    pole.position.y = 4.5;
+    gauge.add(pole);
+    for (let band = 0; band < 4; band += 1) {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.9, 8), bandMat);
+      ring.position.y = 1.4 + band * 2;
+      gauge.add(ring);
+    }
+    gauge.position.set(x, 0, CAUSEWAY.z + CAUSEWAY.halfWidth + 7);
+    scene.add(gauge);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
