@@ -10009,8 +10009,8 @@ function applyScreenshotPose() {
     state.camYaw = 1.57; state.camPitch = 0.38; state.camDist = 46;
     state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
-    Object.assign(state.player, { x: -160, z: 60, yaw: 1.62 });
-    Object.assign(state.vehicle, { x: -160, z: 60, yaw: 1.62, speed: 24 });
+    Object.assign(state.player, { x: -58, z: 92, yaw: 1.62 });
+    Object.assign(state.vehicle, { x: -58, z: 92, yaw: 1.62, speed: 24 });
     state.driving = true;
     state.camYaw = 1.62; state.camPitch = 0.27; state.camDist = 27;
     state.timeOfDay = 0.4;
