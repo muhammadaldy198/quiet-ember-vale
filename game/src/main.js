@@ -4805,6 +4805,25 @@ for (const sluice of SLUICES) {
   anchor.rotation.y = 0.7;
   scene.add(anchor);
 }
+{
+  // Festival flags strung along the causeway lanterns: the drained
+  // crossing is the valley's new main street, dressed for traffic.
+  const flagMats = [0xc0392b, 0xe67e22, 0x2980b9].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide }),
+  );
+  let flagIndex = 0;
+  for (let x = CAUSEWAY.x1 + 12; x <= CAUSEWAY.x2 - 6; x += 13.5) {
+    for (const side of [-1, 1]) {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0); shape.lineTo(3.4, 0); shape.lineTo(1.7, -2.4); shape.closePath();
+      const flag = new THREE.Mesh(new THREE.ShapeGeometry(shape), flagMats[flagIndex % 3]);
+      flag.name = 'causeway-festival-flag';
+      flag.position.set(x, CAUSEWAY.deckY + 5.4, CAUSEWAY.z + side * (CAUSEWAY.halfWidth - 0.6));
+      scene.add(flag);
+      flagIndex += 1;
+    }
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
