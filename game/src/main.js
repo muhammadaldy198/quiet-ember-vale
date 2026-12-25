@@ -5676,6 +5676,7 @@ function saveProgress() {
     localStorage.setItem('embervale-save-v1', JSON.stringify({
       lit: [...state.litBeacons], shards: state.shards,
       collected: [...state.collectedShards], discovered: [...state.discovered],
+      sluices: [...state.openSluices], drained: state.lakeDrained,
     }));
   } catch (err) { /* private mode: play without saving */ }
 }
@@ -5688,6 +5689,8 @@ function loadProgress() {
     state.shards = saved.shards || 0;
     state.collectedShards = new Set(saved.collected || []);
     state.discovered = new Set(saved.discovered || ['village']);
+    state.openSluices = new Set(saved.sluices || []);
+    state.lakeDrained = Boolean(saved.drained);
   } catch (err) { /* fresh valley */ }
 }
 loadProgress();
