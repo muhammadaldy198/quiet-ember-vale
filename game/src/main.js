@@ -8712,13 +8712,13 @@ function updateQuestCard() {
     $('quest-title').textContent = state.activeContract.title;
     $('quest-detail').textContent =
       `Deliver to ${objective.name} · ${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m · early bonus ${left}s`;
-    $('quest-progress').textContent = `▲ ${state.litBeacons.size}/7 beacons · Tab: beacon task`;
+    $('quest-progress').textContent = `▲ ${state.litBeacons.size}/7 beacons · Tab: floodgate task`;
   } else if (objective) {
     $('quest-title').textContent = `Relight ${objective.name}`;
     $('quest-detail').textContent =
       `${Math.round(Math.hypot(p.x - objective.x, p.z - objective.z))} m by the gold route · costs 1 ember shard ◆`;
     $('quest-progress').textContent =
-      `▲ ${state.litBeacons.size}/7 beacons lit · Tab: next beacon`;
+      `▲ ${state.litBeacons.size}/7 beacons lit · Tab: contract / floodgate task`;
   }
   $('stat-beacons').textContent =
     `🌊 ${state.openSluices.size}/3 sluices · ▲ ${state.litBeacons.size}/7 beacons · 9 landmarks · 24 shards · 3 contracts`;
