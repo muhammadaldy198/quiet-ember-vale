@@ -1,7 +1,9 @@
 // Terrain height field, lake, roads and bridges. One height function is
 // shared by rendering, walking, driving, swimming and the map, so the
 // map always matches the world the player crosses.
-import { WORLD_SIZE, LAKE, ROAD_LOOP, ROAD_SPURS } from './world-data.js';
+import { WORLD_SIZE, LAKE, ROAD_LOOP, ROAD_SPURS, CAUSEWAY } from './world-data.js';
+
+const CAUSEWAY_LINE = [[CAUSEWAY.x1, CAUSEWAY.z], [225, CAUSEWAY.z], [CAUSEWAY.x2, CAUSEWAY.z]];
 
 function smoothstep(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -40,7 +42,7 @@ export function isWater(x, z) {
 }
 
 const ROAD_SEGMENTS = [];
-for (const line of [ROAD_LOOP, ...ROAD_SPURS]) {
+for (const line of [ROAD_LOOP, ...ROAD_SPURS, CAUSEWAY_LINE]) {
   for (let i = 0; i < line.length - 1; i++) ROAD_SEGMENTS.push([line[i], line[i + 1]]);
 }
 export function distanceToRoad(x, z) {
@@ -63,7 +65,7 @@ function nodeId(x, z) {
   return NODE_INDEX.get(key);
 }
 const EDGES = new Map();
-for (const line of [ROAD_LOOP, ...ROAD_SPURS]) {
+for (const line of [ROAD_LOOP, ...ROAD_SPURS, CAUSEWAY_LINE]) {
   for (let i = 0; i < line.length - 1; i++) {
     const a = nodeId(line[i][0], line[i][1]);
     const b = nodeId(line[i + 1][0], line[i + 1][1]);
@@ -72,6 +74,18 @@ for (const line of [ROAD_LOOP, ...ROAD_SPURS]) {
     if (!EDGES.has(b)) EDGES.set(b, []);
     EDGES.get(a).push([b, w]); EDGES.get(b).push([a, w]);
   }
+}
+// Join both causeway ends to the nearest road node so routes can cross.
+for (const [ex, ez] of [CAUSEWAY_LINE[0], CAUSEWAY_LINE[2]]) {
+  const end = nodeId(ex, ez);
+  let best = -1, bd = Infinity;
+  NODES.forEach(([nx, nz], i) => {
+    if (i === end) return;
+    const d = Math.hypot(nx - ex, nz - ez);
+    if (d < bd) { bd = d; best = i; }
+  });
+  EDGES.get(end).push([best, bd]);
+  EDGES.get(best).push([end, bd]);
 }
 function nearestNode(x, z) {
   let best = 0, bd = 1e18;
