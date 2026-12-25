@@ -5887,7 +5887,7 @@ function interact() {
         ? '🌊 All three sluices open — Glassmere drains, causeway emerges'
         : `🌊 ${action.sluice.name} open — ${state.openSluices.size}/3 sluices`, 5);
     }
-    audio.contractChime();
+    audio.sluiceRush(state.openSluices.has(action.sluice.id));
     saveProgress();
   } else if (action.kind === 'talk') {
     showDialogue('Villager of Floodgate', action.person.userData.line);

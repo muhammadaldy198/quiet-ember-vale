@@ -67,6 +67,13 @@ export class ValleyAudio {
     this.tone(261, 0, 2.2, 0.08, 'triangle');
   }
   contractChime() { this.tone(784, 0, 0.3, 0.1); this.tone(988, 0.1, 0.45, 0.1); }
+  sluiceRush(opening) {
+    // Gate creak, then water rushing through the sluice.
+    this.tone(opening ? 140 : 180, 0, 0.7, 0.07, 'sawtooth');
+    this.tone(opening ? 210 : 160, 0.25, 0.8, 0.05, 'triangle');
+    [420, 560, 720, 940].forEach((f, i) =>
+      this.tone(opening ? f : 1100 - f, 0.35 + i * 0.18, 0.9, 0.045));
+  }
   step() { this.tone(90 + Math.random() * 30, 0, 0.09, 0.025, 'triangle'); }
   splash() { this.tone(300 + Math.random() * 160, 0, 0.16, 0.035, 'sine'); }
 
