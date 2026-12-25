@@ -10035,7 +10035,7 @@ function applyScreenshotPose() {
     Object.assign(state.player, { x: 132, z: 205, yaw: 1.57 });
     Object.assign(state.vehicle, { x: 120, z: 217, yaw: 1.5 });
     state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
-    state.camYaw = 1.57; state.camPitch = 0.38; state.camDist = 46;
+    state.camYaw = 1.18; state.camPitch = 0.38; state.camDist = 46;
     state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: -58, z: 92, yaw: 1.62 });
