@@ -4714,6 +4714,20 @@ for (const sluice of SLUICES) {
     scene.add(sign);
   }
 }
+{
+  // Tide pools left in the drained lakebed: shallow blue discs that
+  // show where the water sat before the sluices opened.
+  const poolMat = new THREE.MeshStandardMaterial({
+    color: 0x3f8fb5, roughness: 0.25, transparent: true, opacity: 0.85,
+  });
+  for (const [x, z, r] of [[185, 190, 13], [255, 225, 16], [150, 235, 10], [310, 190, 11]]) {
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(r, 24), poolMat);
+    pool.name = 'causeway-tide-pool';
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(x, 0.18, z);
+    scene.add(pool);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
