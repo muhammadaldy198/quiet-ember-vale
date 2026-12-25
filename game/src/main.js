@@ -4728,6 +4728,21 @@ for (const sluice of SLUICES) {
     scene.add(pool);
   }
 }
+{
+  // Reed tufts ringing the tide pools: the drained shore already
+  // turning back into marsh where the last water lingers.
+  const reedMat = new THREE.MeshStandardMaterial({ color: 0x4e7d4a, roughness: 0.9 });
+  const rings = [[185, 190, 13], [255, 225, 16], [150, 235, 10], [310, 190, 11]];
+  for (const [cx, cz, r] of rings) {
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (i / 10) * Math.PI * 2 + cx * 0.01;
+      const reed = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4.6, 6), reedMat);
+      reed.name = 'causeway-reeds';
+      reed.position.set(cx + Math.cos(angle) * r, 2.1, cz + Math.sin(angle) * r * 0.7);
+      scene.add(reed);
+    }
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
