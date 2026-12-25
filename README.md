@@ -5,18 +5,12 @@
 [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/muhammadaldy198/quiet-ember-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
 **Floodgate** — a complete open-world game in the browser. Open
-3 sluices to drain Glassmere Lake, watch the causeway emerge from
-the dry lakebed past grounded boats, then cross it to Gullhaven —
-or close the gates and raise the water again. Around that arena
-change: ride a giant stag with aurora antlers and light 12 aurora
-gates, a turtle carries a shrine village over 12 shell shrines,
-twelve festival kites draw routes in the sky, the Emberfleet
-regatta rounds 12 buoys, a comet sheds 12 star-shards, a sky whale
-migrates over 12 bells, one ember train loops 12 stops, the
-Seasonwheel turns 4 seasons, 8 thermals lift mail, the tide
-strands 12 villagers, a storm crosses 6 shutters and 16 sheep,
-seven beacons wait, 3 timed delivery contracts run, 24 ember shards hide.
-You are Wren the lamplighter, crossing one connected valley.
+3 sluices to drain Glassmere Lake, watch the lantern-lit causeway
+emerge from the dry lakebed past grounded sailboats, then walk or
+drive it to Gullhaven — or close the gates, raise the water, and
+sail instead. Two lake states, two routes, one connected valley:
+7 beacons to relight, 3 timed delivery contracts, 24 ember shards,
+9 named landmarks. You are Wren the lamplighter.
 Nine named landmarks (Ternwick Village, Gullhaven Harbor, Barrow Keep, the
 Listening Tree, Salt Arch, Mothlight Windmill, Cinder Falls, the Old Ferry
 Crossing and Glassmere Lake) are joined by a lantern-lit road loop. Roads
