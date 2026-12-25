@@ -10041,7 +10041,7 @@ function applyScreenshotPose() {
     Object.assign(state.player, { x: -58, z: 92, yaw: 1.62 });
     Object.assign(state.vehicle, { x: -58, z: 92, yaw: 1.62, speed: 24 });
     state.driving = true;
-    state.camYaw = 1.62; state.camPitch = 0.27; state.camDist = 27;
+    state.camYaw = 1.25; state.camPitch = 0.3; state.camDist = 30;
     state.timeOfDay = 0.4;
     state.activeContract = CONTRACTS[1];
     state.contractDeadline = 150;
