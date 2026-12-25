@@ -4565,8 +4565,25 @@ for (const sluice of SLUICES) {
     scene.add(slab);
     for (const side of [-1, 1]) {
       const edge = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 0.8), edgeMat);
+      edge.name = 'causeway-edge';
       edge.position.set(x, CAUSEWAY.deckY + 0.2, CAUSEWAY.z + side * CAUSEWAY.halfWidth);
       scene.add(edge);
+    }
+  }
+  // Causeway lanterns: the dry route reads as a lit road across the
+  // drained lakebed, day and dusk, from either shore.
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 0.9 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+  for (let x = CAUSEWAY.x1 + 6; x <= CAUSEWAY.x2; x += 27) {
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 5.2, 6), postMat);
+      post.name = 'causeway-lamp-post';
+      post.position.set(x, CAUSEWAY.deckY + 2.6, CAUSEWAY.z + side * (CAUSEWAY.halfWidth - 0.6));
+      scene.add(post);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), lampMat);
+      lamp.name = 'causeway-lamp';
+      lamp.position.set(x, CAUSEWAY.deckY + 5.6, CAUSEWAY.z + side * (CAUSEWAY.halfWidth - 0.6));
+      scene.add(lamp);
     }
   }
 }
@@ -9721,7 +9738,7 @@ function updateHud(dt) {
 // causeway render, so character, route, landmarks and task read clean.
 scene.children.forEach((node, index) => {
   if (index <= 20) return;
-  if (node.name.startsWith('sluice-') || node.name === 'causeway-slab') return;
+  if (node.name.startsWith('sluice-') || node.name.startsWith('causeway-')) return;
   node.visible = false;
 });
 
