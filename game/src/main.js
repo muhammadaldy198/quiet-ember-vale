@@ -4587,6 +4587,35 @@ for (const sluice of SLUICES) {
     }
   }
 }
+{
+  // Grounded sailboats on the drained lakebed: the consequence of
+  // opening the sluices, visible from the causeway in both directions.
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.85 });
+  const sailMat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9, side: THREE.DoubleSide });
+  const spots = [
+    [150, 158, 0.6], [205, 252, -0.8], [262, 152, 1.9],
+    [318, 248, 0.2], [178, 262, 2.6], [292, 166, -1.7],
+  ];
+  for (const [x, z, yaw] of spots) {
+    const boat = new THREE.Group();
+    boat.name = 'causeway-grounded-boat';
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(9, 2.2, 3.4), hullMat);
+    hull.position.y = 1.4;
+    boat.add(hull);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 11, 6), hullMat);
+    mast.position.y = 7;
+    boat.add(mast);
+    const sailShape = new THREE.Shape();
+    sailShape.moveTo(0, 0); sailShape.lineTo(0, 9); sailShape.lineTo(5.2, 0.6); sailShape.closePath();
+    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape), sailMat);
+    sail.position.set(0.3, 2.6, 0);
+    boat.add(sail);
+    boat.position.set(x, 0.2, z);
+    boat.rotation.y = yaw;
+    boat.rotation.z = 0.14;
+    scene.add(boat);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
