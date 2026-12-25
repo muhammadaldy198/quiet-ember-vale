@@ -4756,6 +4756,32 @@ for (const sluice of SLUICES) {
     }
   }
 }
+{
+  // Herons fishing the tide pools: wildlife moved into the drained
+  // lakebed the moment the water fell.
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.85 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.9 });
+  for (const [x, z, yaw] of [[178, 196, 0.8], [262, 218, -1.2], [304, 196, 2.1]]) {
+    const heron = new THREE.Group();
+    heron.name = 'causeway-heron';
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), bodyMat);
+    body.scale.set(1.5, 0.85, 0.8);
+    body.position.y = 2.6;
+    heron.add(body);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.4, 6), bodyMat);
+    neck.position.set(1.35, 3.7, 0);
+    neck.rotation.z = -0.5;
+    heron.add(neck);
+    for (const side of [-0.35, 0.35]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.4, 5), legMat);
+      leg.position.set(0, 1.2, side);
+      heron.add(leg);
+    }
+    heron.position.set(x, 0.2, z);
+    heron.rotation.y = yaw;
+    scene.add(heron);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
