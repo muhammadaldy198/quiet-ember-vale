@@ -41,7 +41,7 @@ export const ROAD_SPURS = [
 
 export const CONTRACTS = [
   { id: 'c-fish', title: 'Salt fish for the keep', from: 'village', to: 'keep', pay: 4, seconds: 240, note: 'Road is safe; the west shortcut is steep and slow.' },
-  { id: 'c-mail', title: 'Ferry mail to Gullhaven', from: 'ferry', to: 'harbor', pay: 3, seconds: 180, note: 'Swim the narrows or take the long shore road.' },
+  { id: 'c-mail', title: 'Ferry mail to Gullhaven', from: 'ferry', to: 'harbor', pay: 3, seconds: 180, note: 'Open the three sluices and drive the causeway, or swim the narrows.' },
   { id: 'c-flour', title: 'Mothlight flour to Ternwick', from: 'windmill', to: 'village', pay: 4, seconds: 220, note: 'The buggy loves the north road. Mind the bends.' },
 ];
 
@@ -52,7 +52,8 @@ export const VILLAGER_LINES = [
   'Ember shards grow where a beacon used to shine. Handy, that.',
   'If you reach the Listening Tree at dusk, pin a wish for me.',
   'Contracts pay better when you arrive early. No pressure.',
-  'Glassmere is swimmable, if you do not mind arriving as soup.',
+  'Open all three sluices and Glassmere drains. The causeway walks you to Gullhaven dry.',
+  'Close a sluice and the lake rises again. Boats float, causeway drowns. Your call, Wren.',
   'Barrow Keep sees every road. Start there if you are lost.',
 ];
 
