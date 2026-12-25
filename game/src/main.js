@@ -1,6 +1,7 @@
-// Tidebound main loop: the tide rewrites the road. Cross one connected
-// valley on foot, by buggy and by swimming, rescue twelve stranded
-// villagers before the water returns, relight beacons, run deliveries.
+// Floodgate main loop: open 3 sluices, drain Glassmere Lake, cross the
+// lantern-lit causeway past grounded boats to Gullhaven, or close the
+// gates and sail. One valley: 9 landmarks, 7 beacons, 3 contracts,
+// 24 shards, walk / drive / swim, map route choice throughout.
 import {
   LANDMARKS, BEACONS, CONTRACTS, RESCUES, TIDE_GATES, SAFE_HAVENS,
   STORM_SHUTTERS, SHEEP_PEN, sheepPositions, THERMALS, MAIL_DROPS,
