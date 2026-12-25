@@ -1,7 +1,7 @@
 // HUD: minimap, full map, compass and quest tracker. The map is painted
 // from the same height field and road graph as the 3D world, with the
 // chosen route drawn dashed to the current objective.
-import { LANDMARKS, BEACONS, ROAD_LOOP, ROAD_SPURS, LAKE, WORLD_SIZE } from './world-data.js';
+import { LANDMARKS, BEACONS, ROAD_LOOP, ROAD_SPURS, LAKE, WORLD_SIZE, SLUICES, CAUSEWAY } from './world-data.js';
 import { heightAt, routeTo } from './terrain.js';
 
 let paintedMap = null;
@@ -39,6 +39,23 @@ export function paintWorldMap() {
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.stroke();
+  }
+  // Floodgate causeway across Glassmere plus its three sluice gates.
+  const [cx1, cy1] = toPx(CAUSEWAY.x1, CAUSEWAY.z);
+  const [cx2, cy2] = toPx(CAUSEWAY.x2, CAUSEWAY.z);
+  ctx.strokeStyle = '#8a5a33';
+  ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(cx1, cy1); ctx.lineTo(cx2, cy2); ctx.stroke();
+  ctx.strokeStyle = '#f2c14e';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx1, cy1); ctx.lineTo(cx2, cy2); ctx.stroke();
+  for (const sluice of SLUICES) {
+    const [px, py] = toPx(sluice.x, sluice.z);
+    ctx.fillStyle = '#c0392b';
+    ctx.strokeStyle = '#fff7e0';
+    ctx.lineWidth = 2;
+    ctx.fillRect(px - 6, py - 6, 12, 12);
+    ctx.strokeRect(px - 6, py - 6, 12, 12);
   }
   paintedMap = canvas;
   return canvas;
