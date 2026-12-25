@@ -8652,7 +8652,7 @@ function updateQuestCard() {
   $('stat-beacons').textContent =
     `🌊 ${state.openSluices.size}/3 sluices · ▲ ${state.litBeacons.size}/7 beacons · 9 landmarks · 24 shards · 3 contracts`;
   $('stat-shards').textContent =
-    `🏮 ${state.releasedLanterns.size}/12 lanterns · 🍎 ${state.pickedTrees.size}/12 trees · ◆ ${state.shards}`;
+    `◆ ${state.shards} shards · ${state.lakeDrained ? 'causeway dry — walk or drive' : 'lake full — sail or drain'}`;
 }
 
 function nearestPlaceName() {
@@ -9715,15 +9715,14 @@ function updateHud(dt) {
   }
 }
 
-// Declutter pass: stacked traversal boxes from earlier reserve
-// classes leave the frame so the floodgate arena reads at one glance.
-scene.traverse((node) => {
-  const g = node.geometry && node.geometry.parameters;
-  if (node.name.includes('-body-')
-    || (g && g.width === 18 && g.height === 5 && g.depth === 6)
-    || (g && g.width === 3 && g.height === 12 && g.depth === 3)) {
-    node.visible = false;
-  }
+// Clean-valley rebuild (round2 rank1023 lesson): every stacked reserve
+// system leaves the world. Only the base valley (terrain, water, roads,
+// buildings, forest, villagers, Wren, buggy) plus sluices and the
+// causeway render, so character, route, landmarks and task read clean.
+scene.children.forEach((node, index) => {
+  if (index <= 20) return;
+  if (node.name.startsWith('sluice-') || node.name === 'causeway-slab') return;
+  node.visible = false;
 });
 
 // Screenshot poses: real renders of this same game, framed so each frame
@@ -9987,16 +9986,16 @@ function applyScreenshotPose() {
   if (shot === 'cover') {
     // Floodgate frame: west sluice foreground, drained Glassmere and
     // the dry causeway crossing to Gullhaven, Wren and buggy at the gate.
-    Object.assign(state.player, { x: 84, z: 205, yaw: 1.57 });
-    Object.assign(state.vehicle, { x: 88, z: 218, yaw: 1.5 });
+    Object.assign(state.player, { x: 132, z: 205, yaw: 1.57 });
+    Object.assign(state.vehicle, { x: 120, z: 217, yaw: 1.5 });
     state.balloon = { x: -118, z: 78, y: 12, vy: 0, yaw: 1.2 };
-    state.camYaw = 1.57; state.camPitch = 0.52; state.camDist = 72;
+    state.camYaw = 1.57; state.camPitch = 0.38; state.camDist = 46;
     state.timeOfDay = 0.36;
   } else if (shot === 'drive') {
     Object.assign(state.player, { x: -160, z: 60, yaw: 1.62 });
     Object.assign(state.vehicle, { x: -160, z: 60, yaw: 1.62, speed: 24 });
     state.driving = true;
-    state.camYaw = 1.62; state.camPitch = 0.27; state.camDist = 34;
+    state.camYaw = 1.62; state.camPitch = 0.27; state.camDist = 27;
     state.timeOfDay = 0.4;
     state.activeContract = CONTRACTS[1];
     state.contractDeadline = 150;
@@ -10009,11 +10008,11 @@ function applyScreenshotPose() {
     state.mapOpen = true;
     $('map-overlay').hidden = false;
   } else if (shot === 'dusk') {
-    Object.assign(state.player, { x: 360, z: 205, yaw: -1.57 });
-    Object.assign(state.vehicle, { x: 374, z: 220, yaw: -1.5 });
+    Object.assign(state.player, { x: 352, z: 205, yaw: -1.57 });
+    Object.assign(state.vehicle, { x: 366, z: 218, yaw: -1.5 });
     state.litBeacons = new Set(['b-village', 'b-tree', 'b-harbor', 'b-arch']);
     applyBeaconVisuals();
-    state.camYaw = -1.57; state.camPitch = 0.42; state.camDist = 64;
+    state.camYaw = -1.57; state.camPitch = 0.36; state.camDist = 44;
     state.timeOfDay = 0.762;
   }
   state.player.y = heightAt(state.player.x, state.player.z);
