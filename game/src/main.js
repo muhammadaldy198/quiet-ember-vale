@@ -10058,7 +10058,7 @@ function applyScreenshotPose() {
     Object.assign(state.vehicle, { x: 366, z: 218, yaw: -1.5 });
     state.litBeacons = new Set(['b-village', 'b-tree', 'b-harbor', 'b-arch']);
     applyBeaconVisuals();
-    state.camYaw = -1.57; state.camPitch = 0.36; state.camDist = 44;
+    state.camYaw = -1.2; state.camPitch = 0.36; state.camDist = 46;
     state.timeOfDay = 0.762;
   }
   state.player.y = heightAt(state.player.x, state.player.z);
