@@ -4805,6 +4805,39 @@ for (const sluice of SLUICES) {
   anchor.rotation.y = 0.7;
   scene.add(anchor);
 }
+{
+  // Causeway walkers: when Glassmere drains, villagers cross on foot
+  // with baskets and lanterns — the consequence lands on other people.
+  const cloakColors = [0xb8543f, 0x3f6db8, 0x4d8a4d, 0xc9a13b, 0x7a4d8a, 0x3fa8a0, 0xb83f6d, 0x5a6d3f];
+  for (let i = 0; i < 8; i++) {
+    const walker = new THREE.Group();
+    walker.name = 'causeway-walker';
+    const cloak = new THREE.Mesh(
+      new THREE.ConeGeometry(1.15, 3.4, 8),
+      new THREE.MeshStandardMaterial({ color: cloakColors[i], roughness: 0.8 }));
+    cloak.position.y = 1.7;
+    walker.add(cloak);
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.62, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xe8b98a, roughness: 0.7 }));
+    head.position.y = 3.75;
+    walker.add(head);
+    const basket = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.55, 0.9, 8),
+      new THREE.MeshStandardMaterial({ color: 0xa8793f, roughness: 0.9 }));
+    basket.position.set(1.15, 1.55, 0);
+    walker.add(basket);
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.34, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+    lamp.position.set(-1.15, 2.1, 0);
+    walker.add(lamp);
+    const x = 118 + i * 31;
+    walker.position.set(x, CAUSEWAY.deckY + 0.35, CAUSEWAY.z + (i % 2 ? 2.6 : -2.6));
+    walker.rotation.y = i % 2 ? -Math.PI / 2 : Math.PI / 2;
+    scene.add(walker);
+  }
+}
 function onCauseway(x, z) {
   return x >= CAUSEWAY.x1 && x <= CAUSEWAY.x2
     && Math.abs(z - CAUSEWAY.z) <= CAUSEWAY.halfWidth;
